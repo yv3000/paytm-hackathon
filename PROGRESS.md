@@ -2,7 +2,7 @@
 - [x] Phase 1: Scaffold + pure money/risk/fraud engines
 - [x] Phase 2: Database, seed, core API, audit
 - [x] Phase 3: Invoice AI, validation, samples
-- [ ] Phase 4: Offer, consent, disbursement
+- [x] Phase 4: Offer, consent, disbursement
 - [ ] Phase 5: Repayment engine
 - [ ] Phase 6: Frontend P0 + end-to-end
 - [ ] Phase 7: Soundbox, forecasting, dashboards
@@ -15,3 +15,5 @@ Phase 1 gate: pytest 13 passed.
 Phase 2 gate: 16 tests passed; two seed outputs identical (20 merchants, 5 distributors, 1,800 settlements, 50 invoices). Main score and full limit asserted.
 
 Phase 3 gate: 20 tests passed including mocked valid/invalid/injected output/timeout; generated 10 sample files. Real Gemini call skipped: no key.
+
+Phase 4 gate: 23 tests passed; missing/false consent rejected, active loan blocked, duplicate acceptance and payment replayed safely. SQLite BEGIN IMMEDIATE serializes financial writes.

@@ -66,3 +66,46 @@ def sample(body:Sample,db=Depends(get_db)):
     return {'invoice':invoice_json(row),'label':'Load pre-extracted sample (NOT live AI)'}
 @app.get('/api/demo/scenarios')
 def scenarios():return [{'id':k,'description':v} for k,v in {'A':'Valid ₹28,400 pharmacy invoice','B':'Duplicate of A (finance A first)','C':'Invalid arithmetic','D':'Unknown distributor','E':'Unaffordable repayment','F':'First financing: ₹15,000 partial offer'}.items()]
+from fastapi import Header
+from datetime import datetime,timedelta
+from app.config import now
+from app.services.credit_engine import make_offer
+from app.services import transactions
+@app.post('/api/credit/offer')
+def offer(body:Evaluate,db=Depends(get_db)):
+    transactions.begin(db)
+    invoice=get(db,Invoice,body.invoice_id);assessment=assess(db,invoice,body.tenure_days)
+    if assessment['decision']!='eligible':fail('NOT_ELIGIBLE','Invoice is not eligible for an offer',409,assessment)
+    data=make_offer(invoice.data['grand_total_paise'],assessment,body.tenure_days)
+    row=CreditOffer(invoice_id=invoice.id,data=data,expires_at=(now()+timedelta(minutes=15)).isoformat());db.add(row);db.flush()
+    append(db,'offer.created',{'offer_id':row.id,**data})
+    return {'id':row.id,**data,'expires_at':row.expires_at,'assessment':assessment}
+@app.post('/api/credit/accept')
+def accept(body:Accept,idempotency_key:str=Header(...),db=Depends(get_db)):
+    transactions.begin(db)
+    payload={'type':'accept',**body.model_dump()};old=transactions.replay(db,idempotency_key,payload)
+    if old:return old
+    if set(body.consent.purposes)!={'invoice_financing','settlement_repayment'} or set(body.consent.data_categories)!={'invoice','settlements'}:fail('CONSENT_REQUIRED','Explicit invoice and settlement consent is required')
+    offer=get(db,CreditOffer,body.offer_id)
+    if offer.status!='offered':fail('OFFER_ALREADY_ACCEPTED','Offer has already been accepted',409)
+    if now()>datetime.fromisoformat(offer.expires_at):fail('OFFER_EXPIRED','Offer expired; request another offer',409)
+    invoice=get(db,Invoice,offer.invoice_id);assessment=assess(db,invoice,offer.data['tenure_days'])
+    if assessment['decision']!='eligible':fail('NOT_ELIGIBLE','Eligibility changed',409,assessment)
+    consent=body.consent
+    db.add(Consent(offer_id=offer.id,language=consent.language,text_version=consent.text_version,accepted_at=now().isoformat(),purposes=consent.purposes,data_categories=consent.data_categories))
+    loan=Loan(merchant_id=invoice.merchant_id,invoice_id=invoice.id,offer_id=offer.id,status='active',total_paise=offer.data['total_paise'],outstanding_paise=offer.data['total_paise'],data=offer.data,idempotency_key=idempotency_key,next_day=1,missed=0)
+    db.add(loan);db.flush();offer.status='accepted';invoice.status='financed'
+    result={'loan_id':loan.id,'status':loan.status,'outstanding_paise':loan.outstanding_paise,'simulated':True}
+    transactions.record(db,idempotency_key,payload,result);append(db,'loan.accepted',result)
+    return result
+@app.post('/api/disbursements/simulate')
+def disburse(body:Disburse,idempotency_key:str=Header(...),db=Depends(get_db)):
+    transactions.begin(db);payload={'type':'disburse',**body.model_dump()};old=transactions.replay(db,idempotency_key,payload)
+    if old:return old
+    loan=get(db,Loan,body.loan_id);invoice=get(db,Invoice,loan.invoice_id)
+    if db.query(Disbursement).filter_by(loan_id=loan.id).first():fail('ALREADY_DISBURSED','Distributor was already paid',409)
+    row=Disbursement(loan_id=loan.id,distributor_id=invoice.distributor_id,amount_paise=loan.data['principal_paise'],simulated=True,idempotency_key=idempotency_key)
+    db.add(row);db.flush()
+    result={'id':row.id,'loan_id':loan.id,'distributor_id':row.distributor_id,'amount_paise':row.amount_paise,'simulated':True,'recipient':'distributor','copayment_paise':loan.data['copayment_paise']}
+    transactions.record(db,idempotency_key,payload,result);append(db,'distributor.paid',result)
+    return result

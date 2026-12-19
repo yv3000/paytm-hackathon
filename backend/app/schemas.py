@@ -37,3 +37,14 @@ class Verify(Strict):
     data:InvoiceData
 class Sample(Strict):
     scenario:Literal['A','B','C','D','E','F']='A'
+class ConsentPayload(Strict):
+    accepted:Literal[True]
+    language:Literal['en-IN','hi-IN','mr-IN']='en-IN'
+    text_version:Literal['v1']='v1'
+    purposes:list[Literal['invoice_financing','settlement_repayment']]
+    data_categories:list[Literal['invoice','settlements']]
+class Accept(Strict):
+    offer_id:int
+    consent:ConsentPayload
+class Disburse(Strict):
+    loan_id:int

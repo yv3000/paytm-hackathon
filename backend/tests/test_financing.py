@@ -1,0 +1,31 @@
+CONSENT={'accepted':True,'language':'en-IN','text_version':'v1','purposes':['invoice_financing','settlement_repayment'],'data_categories':['invoice','settlements']}
+def create_offer(c,scenario='A',tenure=30):
+    invoice=c.post('/api/demo/load-sample-extraction',json={'scenario':scenario}).json()['invoice']
+    return c.post('/api/credit/offer',json={'invoice_id':invoice['id'],'tenure_days':tenure})
+def finance(c):
+    offer=create_offer(c).json();r=c.post('/api/credit/accept',json={'offer_id':offer['id'],'consent':CONSENT},headers={'Idempotency-Key':'accept-1'})
+    assert r.status_code==200,r.text
+    return r.json()['loan_id']
+def test_consent(client):
+    offer=create_offer(client).json()
+    assert client.post('/api/credit/accept',json={'offer_id':offer['id']},headers={'Idempotency-Key':'a'}).status_code==422
+    assert client.post('/api/credit/accept',json={'offer_id':offer['id'],'consent':{**CONSENT,'accepted':False}},headers={'Idempotency-Key':'a'}).status_code==422
+
+def test_idempotent_accept_and_payment(client):
+    offer=create_offer(client).json();body={'offer_id':offer['id'],'consent':CONSENT};headers={'Idempotency-Key':'same'}
+    a=client.post('/api/credit/accept',json=body,headers=headers)
+    b=client.post('/api/credit/accept',json=body,headers=headers)
+    assert a.status_code==200 and a.json()==b.json()
+    loan=a.json()['loan_id'];body={'loan_id':loan};headers={'Idempotency-Key':'payment'}
+    a=client.post('/api/disbursements/simulate',json=body,headers=headers)
+    assert a.json()==client.post('/api/disbursements/simulate',json=body,headers=headers).json()
+    assert a.json()['recipient']=='distributor'
+    assert client.post('/api/disbursements/simulate',json=body,headers={'Idempotency-Key':'other'}).status_code==409
+
+def test_active_rejection(client):
+    finance(client)
+    from app.services.core import sample_data
+    d=sample_data();d['invoice_number']='NEW'
+    invoice=client.post('/api/invoices/verify',json={'merchant_id':1,'data':d}).json()['invoice']
+    result=client.post('/api/credit/evaluate',json={'invoice_id':invoice['id']}).json()
+    assert 'ACTIVE_LOAN_EXISTS' in result['reasons']
