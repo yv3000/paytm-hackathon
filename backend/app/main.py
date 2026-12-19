@@ -109,3 +109,34 @@ def disburse(body:Disburse,idempotency_key:str=Header(...),db=Depends(get_db)):
     result={'id':row.id,'loan_id':loan.id,'distributor_id':row.distributor_id,'amount_paise':row.amount_paise,'simulated':True,'recipient':'distributor','copayment_paise':loan.data['copayment_paise']}
     transactions.record(db,idempotency_key,payload,result);append(db,'distributor.paid',result)
     return result
+from app.services.repayment import collect
+from app.services.money import schedule
+@app.post('/api/settlements/simulate')
+def simulate(body:Simulate,idempotency_key:str=Header(...),db=Depends(get_db)):
+    transactions.begin(db);payload={'type':'repayment',**body.model_dump()};old=transactions.replay(db,idempotency_key,payload)
+    if old:return old
+    loan=get(db,Loan,body.loan_id)
+    if not db.query(Disbursement).filter_by(loan_id=loan.id).first():fail('NOT_DISBURSED','Simulate distributor payment before collecting')
+    if loan.status=='completed':fail('LOAN_COMPLETED','Loan is fully repaid',409)
+    if body.start_day!=loan.next_day:fail('DAY_ALREADY_PROCESSED','Refresh the loan before simulating days',409)
+    results=[]
+    for _ in range(body.days):
+        if loan.outstanding_paise==0:break
+        previous=db.query(Repayment).filter_by(loan_id=loan.id,day_index=loan.next_day-1).first()
+        result=collect(loan.data,loan.next_day,loan.outstanding_paise,body.settlement_paise,min(body.authorized_paise,body.settlement_paise//10),previous.shortfall_paise if previous else 0)
+        db.add(Repayment(loan_id=loan.id,**result));loan.next_day+=1;loan.outstanding_paise-=result['collected_paise'];loan.missed+=int(result['status']=='missed')
+        if loan.missed>=3:loan.status='defaulted_frozen'
+        if loan.outstanding_paise==0:
+            loan.status='completed';get(db,Invoice,loan.invoice_id).status='paid'
+        db.flush();results.append(result)
+        append(db,'repayment.simulated',{'loan_id':loan.id,**result})
+    result={'loan_id':loan.id,'status':loan.status,'outstanding_paise':loan.outstanding_paise,'next_day':loan.next_day,'repayments':results}
+    transactions.record(db,idempotency_key,payload,result)
+    return result
+@app.get('/api/loans/{id}/repayments')
+def repayments(id:int,db=Depends(get_db)):
+    loan=get(db,Loan,id)
+    rows=db.query(Repayment).filter_by(loan_id=id).order_by(Repayment.day_index).all()
+    return {'loan_id':id,'status':loan.status,'outstanding_paise':loan.outstanding_paise,'total_paise':loan.total_paise,'offer':loan.data,'next_day':loan.next_day,'missed':loan.missed,
+      'disbursed':bool(db.query(Disbursement).filter_by(loan_id=id).first()),'schedule':schedule(loan.data) if 'tenure_days' in loan.data else [],
+      'repayments':[{k:getattr(r,k) for k in ('day_index','due_paise','collected_paise','shortfall_paise','status')} for r in rows]}

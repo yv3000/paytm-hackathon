@@ -48,3 +48,9 @@ class Accept(Strict):
     consent:ConsentPayload
 class Disburse(Strict):
     loan_id:int
+class Simulate(Strict):
+    loan_id:int
+    days:int=Field(default=1,ge=1,le=45)
+    settlement_paise:Money=4133333
+    authorized_paise:Money=5000000
+    start_day:int=Field(ge=1)
