@@ -1,0 +1,39 @@
+from datetime import date
+from typing import Annotated,Literal
+from pydantic import BaseModel,ConfigDict,Field
+Money=Annotated[int,Field(strict=True,ge=0,le=100000000000)]
+class Strict(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+class Item(Strict):
+    name:str=Field(min_length=1,max_length=200)
+    qty:int=Field(strict=True,ge=1,le=100000)
+    unit_price_paise:Money
+    amount_paise:Money
+    tax_paise:Money
+    tax_pct:int=Field(ge=0,le=100)
+class InvoiceData(Strict):
+    invoice_number:str=Field(min_length=1,max_length=100)
+    invoice_date:date
+    due_date:date
+    distributor_name:str
+    distributor_gstin:str
+    merchant_name:str
+    merchant_gstin:str
+    line_items:list[Item]=Field(min_length=1,max_length=200)
+    subtotal_paise:Money
+    tax_paise:Money
+    grand_total_paise:Annotated[int,Field(strict=True,gt=0,le=100000000000)]
+    confidence:dict[str,Annotated[float,Field(ge=0,le=1)]]=Field(min_length=1)
+    uncertainty_notes:list[str]=[]
+class Quote(Strict):
+    principal_paise:Annotated[int,Field(strict=True,gt=0,le=5000000)]
+    tenure_days:Literal[30,45]=30
+    merchant_id:int=1
+class Evaluate(Strict):
+    invoice_id:int
+    tenure_days:Literal[30,45]=30
+class Verify(Strict):
+    merchant_id:int=1
+    data:InvoiceData
+class Sample(Strict):
+    scenario:Literal['A','B','C','D','E','F']='A'
