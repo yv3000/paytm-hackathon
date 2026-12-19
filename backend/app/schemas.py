@@ -54,3 +54,6 @@ class Simulate(Strict):
     settlement_paise:Money=4133333
     authorized_paise:Money=5000000
     start_day:int=Field(ge=1)
+class Voice(Strict):
+    offer_id:int
+    language:Literal['en-IN','hi-IN','mr-IN']='en-IN'

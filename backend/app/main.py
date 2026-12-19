@@ -154,3 +154,25 @@ def reset(db=Depends(get_db)):
     append(db,'demo.reset',{'simulated':True});db.commit()
     from scripts.seed import seed
     return {'status':'reset','seed':seed()}
+from app.services.forecasting import forecast
+from app.services.voice_text import explain,grounded
+@app.get('/api/merchants/{id}/restock-insight')
+async def insight(id:int,db=Depends(get_db)):
+    get(db,Merchant,id)
+    return await forecast(id)
+@app.post('/api/voice/explain')
+async def voice(body:Voice,db=Depends(get_db)):
+    offer=get(db,CreditOffer,body.offer_id)
+    return await explain(offer.data,body.language)
+@app.get('/api/lender/portfolio')
+def portfolio(db=Depends(get_db)):
+    loans=db.query(Loan).all();payments=db.query(Disbursement).all();repayments=db.query(Repayment).all();assessments=db.query(RiskAssessment).order_by(RiskAssessment.id.desc()).all()
+    distribution={'80–100 eligible range':0,'60–79 review range':0,'0–59 ineligible range':0}
+    for a in assessments:distribution['80–100 eligible range' if a.data['score']>=80 else '60–79 review range' if a.data['score']>=60 else '0–59 ineligible range']+=1
+    return {'financed_paise':sum(p.amount_paise for p in payments),'outstanding_paise':sum(l.outstanding_paise for l in loans),'active_count':sum(l.status=='active' for l in loans),'overdue_count':sum(l.status=='defaulted_frozen' for l in loans),'collected_paise':sum(r.collected_paise for r in repayments),'score_distribution':distribution,'assessments':[{'id':a.id,'invoice_id':a.invoice_id,**a.data} for a in assessments],'fraud_alerts':sum(bool(a.data['reasons']) for a in assessments),'simulated':True}
+@app.get('/api/invoices/{id}/explanation')
+async def fraud_explanation(id:int,db=Depends(get_db)):
+    invoice=get(db,Invoice,id);assessment=assess(db,invoice,persist=False)
+    fallback='Findings: '+(', '.join(assessment['reasons']+assessment['warnings']) or 'All deterministic gates passed.')+' Decision: '+assessment['decision']+'. AI does not approve financing.'
+    result=await grounded('Explain these deterministic findings without changing the decision, promising approval, or inventing facts: '+fallback,fallback)
+    return {**result,'decision':assessment['decision'],'reasons':assessment['reasons']}

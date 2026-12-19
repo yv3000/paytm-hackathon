@@ -5,7 +5,7 @@
 - [x] Phase 4: Offer, consent, disbursement
 - [x] Phase 5: Repayment engine
 - [x] Phase 6: Frontend P0 + end-to-end
-- [ ] Phase 7: Soundbox, forecasting, dashboards
+- [x] Phase 7: Soundbox, forecasting, dashboards
 - [ ] Phase 8: Polish, documentation, fresh setup
 
 Gates are recorded below only after execution.
@@ -21,3 +21,5 @@ Phase 4 gate: 23 tests passed; missing/false consent rejected, active loan block
 Phase 5 gate: 26 tests passed; exact completion, partial collections, stale day rejection, idempotent replay, overpayment cap, three-miss freeze.
 
 Phase 6 gate: 28 tests passed; Next production build and tsc passed; in-process smoke A/B/E passed. Added expiration and first-time partial-offer checks.
+
+Phase 7 gate: 32 tests passed; production build + tsc passed; smoke passed. Forecast arithmetic, all three fallback languages, portfolio/distributor totals verified.
