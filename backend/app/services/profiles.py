@@ -1,0 +1,30 @@
+MERCHANT_META = {
+ 1: ('Shree Medical & General Store', 'Kandivali, Mumbai', '27SHREE1234F1Z5', 'Rajesh Sharma', 'Pharmacy & wellness'),
+ 2: ('Meena Medical & General Store', 'Andheri, Mumbai', '27MEENA1234F1Z2', 'Meena Patel', 'Pharmacy & wellness'),
+ 3: ('Imran Medical Store', 'Borivali, Mumbai', '27IMRAN5678F1Z3', 'Imran Khan', 'Pharmacy & wellness'),
+ 4: ('Sai Kirana & General Store', 'Thane, Thane', '27SAIKI1234F1Z4', 'Suresh Jadhav', 'Grocery & kirana'),
+ 5: ('Lakshmi Medicals', 'Dadar, Mumbai', '27LAKSH1234F1Z5', 'Priya Nair', 'Pharmacy & wellness'),
+ 6: ('Agarwal General Store', 'Malad, Mumbai', '27AGARW1234F1Z6', 'Rakesh Agarwal', 'Grocery & kirana'),
+ 7: ('Krishna Pharma & Surgical', 'Goregaon, Mumbai', '27KRISH1234F1Z7', 'Sneha Kulkarni', 'Pharmacy & wellness'),
+ 8: ('Balaji Electronics', 'Chembur, Mumbai', '27BALAJ1234F1Z8', 'Vikram Desai', 'Electronics & appliances'),
+ 9: ('New Mumbai Medical', 'Vashi, Navi Mumbai', '27NEWMU1234F1Z9', 'Farah Sheikh', 'Pharmacy & wellness'),
+ 10: ('Ganesh Kirana Mart', 'Bandra, Mumbai', '27GANES1234F1Z0', 'Deepak Yadav', 'Grocery & kirana'),
+ 11: ('Tulsi Wellness Pharmacy', 'Powai, Mumbai', '27TULSI1234F1Z1', 'Ananya Iyer', 'Pharmacy & wellness'),
+ 12: ('Royal Stationery & Books', 'Kurla, Mumbai', '27ROYAL1234F1Z2', 'Sameer Qureshi', 'Stationery & books'),
+ 13: ('Anand Baby Care', 'Khar, Mumbai', '27ANAND1234F1Z3', 'Neha Joshi', 'Baby & personal care'),
+ 14: ('Siddhi Nutrition Store', 'Mulund, Mumbai', '27SIDDH1234F1Z4', 'Pooja Mehta', 'Health & nutrition'),
+ 15: ('Om Sai Medicals', 'Bhayandar, Thane', '27OMSAI1234F1Z5', 'Manoj Gupta', 'Pharmacy & wellness'),
+ 16: ('Fresh Basket Grocers', 'Colaba, Mumbai', '27FRESH1234F1Z6', 'Kavita Rao', 'Grocery & kirana'),
+ 17: ('Shri Ram Home Care', 'Dombivli, Thane', '27SHRIR1234F1Z7', 'Nitin Patil', 'Home & personal care'),
+ 18: ('Asha Diagnostics Supplies', 'Santacruz, Mumbai', '27ASHAD1234F1Z8', 'Rekha Singh', 'Medical supplies'),
+ 19: ('Parshuram Pharma', 'Kalyan, Thane', '27PARSH1234F1Z9', 'Sunil More', 'Pharmacy & wellness'),
+ 20: ('Navjeevan Medicals', 'Panvel, Navi Mumbai', '27NAVJE1234F1Z0', 'Zoya Ansari', 'Pharmacy & wellness'),
+}
+
+DISTRIBUTOR_META = {
+ 1: ('Metro Pharma Distributors', '27ABCDE1234F1Z5', 'MP-2026-'),
+ 2: ('Apex MedSupply', '27AAAPX1234F1Z2', 'AM-2026-'),
+ 3: ('Sahyadri Healthcare Distributors', '27SAHYD1234F1Z3', 'SH-2026-'),
+ 4: ('Western Pharma Logistics', '27WESTL1234F1Z4', 'WP-2026-'),
+ 5: ('Konkan Medical Agencies', '27KONKM1234F1Z5', 'KM-2026-'),
+}
