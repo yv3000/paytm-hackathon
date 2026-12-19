@@ -1,0 +1,13 @@
+# Paytm Restock progress
+- [x] Phase 1: Scaffold + pure money/risk/fraud engines
+- [ ] Phase 2: Database, seed, core API, audit
+- [ ] Phase 3: Invoice AI, validation, samples
+- [ ] Phase 4: Offer, consent, disbursement
+- [ ] Phase 5: Repayment engine
+- [ ] Phase 6: Frontend P0 + end-to-end
+- [ ] Phase 7: Soundbox, forecasting, dashboards
+- [ ] Phase 8: Polish, documentation, fresh setup
+
+Gates are recorded below only after execution.
+
+Phase 1 gate: pytest 13 passed.
