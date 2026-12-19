@@ -25,3 +25,10 @@
 - Gemini SDK 1.16.1 rejects additionalProperties and dictionary schemas. The wire schema now enumerates all confidence fields and omits unsupported additionalProperties; strict local Pydantic validation still rejects extra extraction fields and missing confidence fields.
 
 - Superseding the previous local Omni configuration: use gemini-3.5-flash-lite, which the user’s rate-limit table shows has 15 RPM / 250K TPM / 500 RPD available. Gemini 3.6 Flash returned 504 DEADLINE_EXCEEDED under the 20-second deadline; Flash Lite passed real PDF extraction twice. Billing remains unchanged. Code default remains the prompt-specified gemini-2.5-flash; local .env explicitly selects the verified model.
+
+## Demo polish decisions
+- Merchant and distributor display profiles are centralized in `profiles.py`; historical aggregates live in `views.py`, keeping seeded facts deterministic and legacy API route shapes intact.
+- `SEED_VERSION=2` adds realistic invoices, loans, assessments and audit events. Reset clears business tables and reseeds while the append-only audit table retains history.
+- The unknown-distributor sample remains unassigned (`distributor_id=None`) and is excluded from assigned distributor counts; all other sample stories keep their prescribed merchant identities and gates.
+- AI narrative output remains an assistive rephrasing: the UI shows the generated wording and, when live AI is active, a separate “Audited wording” reference. Currency-marked figures are rendered with Indian grouping, numeric grounding normalizes commas, and offline templates always double-check amounts exactly.
+- Browser verification treats offline fallback as the default suite so tests are deterministic without quota; live Gemini extraction and Hindi narration are verified separately through the real UI. The reset shell helper calls the synthetic reset endpoint and works from the terminal.

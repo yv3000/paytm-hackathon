@@ -38,7 +38,7 @@ Optional live extraction: edit root `.env` to set `GEMINI_API_KEY`. Restart the 
 (cd frontend && RESTOCK_API_URL=http://localhost:8001 npx playwright test)
 ```
 
-Backend tests use a separate temporary SQLite database. The browser test intentionally resets the local synthetic demo. Seed twice to verify idempotence: both calls print identical row counts. Reset preserves the append-only audit history.
+Backend tests use a separate temporary SQLite database. The browser test intentionally resets the local synthetic demo. Seed twice to verify idempotence: both calls print identical row counts. Reset preserves the append-only audit history. Reset a running demo from the terminal with `RESTOCK_API_PORT=8001 ./scripts/demo-reset.sh` (or set `RESTOCK_API_URL`).
 
 ## Try the demo
 
@@ -49,7 +49,7 @@ Backend tests use a separate temporary SQLite database. The browser test intenti
 5. Upload B or load scenario B: the duplicate gate blocks financing. E tests low settlements; choose Synthetic Merchant 02 before uploading E. F uses first-time merchant 03 and produces a partial ₹15,000 offer with ₹13,400 co-payment.
 6. Top-bar Demo role switches to Distributor or Lending partner. Distributor supports merchant selection, upload, manual invoice creation, receivables and payment history. Lender shows collections, exposure, score distribution and assessment findings.
 
-Scenario files: A valid; B duplicate of A (finance A first); C incorrect total; D unknown distributor; E low settlement merchant. Use **Reset synthetic demo** for a fresh story. Pre-extracted samples exist for A–F; generated files for A–E. No co-payment is collected in this prototype.
+Scenario files: A valid; B duplicate of A (finance A first); C incorrect total; D unknown distributor; E low settlement merchant. Use **Reset synthetic demo** (or `./scripts/demo-reset.sh`) for a fresh story. Pre-extracted samples exist for A–F; generated files for A–E. No co-payment is collected in this prototype.
 
 See [architecture](docs/ARCHITECTURE.md), [three-minute script](docs/DEMO_SCRIPT.md), [limitations](docs/KNOWN_LIMITATIONS.md), [progress and gate evidence](PROGRESS.md), and [decisions](DECISIONS.md).
 
