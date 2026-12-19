@@ -22,7 +22,7 @@ cp .env.example .env
 
 Open http://localhost:3000. Backend health: http://localhost:8000/health. Interactive API documentation: http://localhost:8000/docs. Ctrl-C stops both servers. The launcher runs the idempotent seed automatically. Ports 3000 and 8000 must be free. On this workspace 8000 is already used by another service; run `RESTOCK_API_PORT=8001 ./scripts/dev.sh` instead. The launcher sets the frontend public API URL automatically. Backend docs then use port 8001.
 
-Optional live extraction: edit root `.env` to set `GEMINI_API_KEY`. Restart the backend. The key never goes to the browser. Default model: `gemini-2.5-flash`; request deadline: 20 seconds. Without a key, uploads show **AI unavailable**. Use manual entry or **Load pre-extracted sample (NOT live AI)**. A sample never claims to be live AI.
+Optional live extraction: edit root `.env` to set `GEMINI_API_KEY`. Restart the backend. The key never goes to the browser. Code default model: `gemini-2.5-flash`; request deadline: 20 seconds. The verified local configuration uses `GEMINI_MODEL=gemini-3.5-flash-lite`, which passed live PDF extraction and offer evaluation. Set that model in root `.env` when reproducing the verified live path. Without a key, uploads show **AI unavailable**. Use manual entry or **Load pre-extracted sample (NOT live AI)**. A sample never claims to be live AI.
 
 `NEXT_PUBLIC_API_URL` defaults to `http://localhost:8000`. For a different backend, create `frontend/.env.local` containing that public URL before building; Next does not read the root `.env`. All other environment variables belong in the root `.env`.
 

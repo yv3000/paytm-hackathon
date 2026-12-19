@@ -22,3 +22,7 @@ Final clean-folder output: 32 passed, 1 warning in 1.70s; smoke PASS; production
 ## API-key follow-up
 
 A real invoice request was attempted after configuring the key locally. Fixed a Gemini SDK schema-serialization failure that mocked generation had not covered. Added SDK schema compatibility, missing field confidence and redacted quota-error tests. Result: 35 tests passed, 1 warning in 1.41s; end-to-end smoke passed. The provider reported 429 RESOURCE_EXHAUSTED with free-tier quota limit 0; successful live extraction is not claimed. Environment file remains untracked with 0600 permissions.
+
+## Successful live AI validation
+
+Configured gemini-3.5-flash-lite after inspecting the user-provided per-model quotas. Real PDF extraction passed twice. The second request used the actual FastAPI analyze endpoint through TestClient with an isolated temporary SQLite database: HTTP 200, status extracted, source live_ai, ai_available true, grand total 2,840,000 paise. Deterministic evaluation returned eligible / score 100 / no failed gates; 30-day offer returned principal 2,840,000, interest 42,016, total 2,882,016 paise. Main demo records were untouched by this successful test. Backend health passed after restarting with this model. Live voice/narrative generation and audio quality remain outside this validation.

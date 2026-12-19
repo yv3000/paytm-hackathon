@@ -23,3 +23,5 @@
 
 - User-provided Gemini credential stored only in ignored backend environment, never committed. The configured 2.5 model was unavailable at generation time; the listed omni Flash preview reached the provider but reported zero free-tier quota. A listed latest alias also returned a provider error. Local model configuration retains gemini-omni-flash-preview; no billing or quota settings were changed.
 - Gemini SDK 1.16.1 rejects additionalProperties and dictionary schemas. The wire schema now enumerates all confidence fields and omits unsupported additionalProperties; strict local Pydantic validation still rejects extra extraction fields and missing confidence fields.
+
+- Superseding the previous local Omni configuration: use gemini-3.5-flash-lite, which the user’s rate-limit table shows has 15 RPM / 250K TPM / 500 RPD available. Gemini 3.6 Flash returned 504 DEADLINE_EXCEEDED under the 20-second deadline; Flash Lite passed real PDF extraction twice. Billing remains unchanged. Code default remains the prompt-specified gemini-2.5-flash; local .env explicitly selects the verified model.
