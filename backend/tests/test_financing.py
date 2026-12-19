@@ -29,3 +29,20 @@ def test_active_rejection(client):
     invoice=client.post('/api/invoices/verify',json={'merchant_id':1,'data':d}).json()['invoice']
     result=client.post('/api/credit/evaluate',json={'invoice_id':invoice['id']}).json()
     assert 'ACTIVE_LOAN_EXISTS' in result['reasons']
+
+def test_scenario_gates_and_partial(client):
+    cases=[('C','INVALID_ARITHMETIC'),('D','UNVERIFIED_DISTRIBUTOR'),('E','UNAFFORDABLE_REPAYMENT')]
+    for case,reason in cases:
+        inv=client.post('/api/demo/load-sample-extraction',json={'scenario':case}).json()['invoice']
+        result=client.post('/api/credit/evaluate',json={'invoice_id':inv['id']}).json()
+        assert result['reasons'][0]==reason
+    offer=create_offer(client,'F').json()
+    assert offer['partial'] is True and offer['principal_paise']==1500000 and offer['copayment_paise']==1340000
+
+def test_expired_offer(client):
+    from app.database import Session
+    from app.models import CreditOffer
+    offer=create_offer(client).json()
+    with Session.begin() as db:db.get(CreditOffer,offer['id']).expires_at='2026-12-19T00:00:00'
+    r=client.post('/api/credit/accept',json={'offer_id':offer['id'],'consent':CONSENT},headers={'Idempotency-Key':'expired'})
+    assert r.status_code==409 and r.json()['code']=='OFFER_EXPIRED'

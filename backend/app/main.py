@@ -140,3 +140,17 @@ def repayments(id:int,db=Depends(get_db)):
     return {'loan_id':id,'status':loan.status,'outstanding_paise':loan.outstanding_paise,'total_paise':loan.total_paise,'offer':loan.data,'next_day':loan.next_day,'missed':loan.missed,
       'disbursed':bool(db.query(Disbursement).filter_by(loan_id=id).first()),'schedule':schedule(loan.data) if 'tenure_days' in loan.data else [],
       'repayments':[{k:getattr(r,k) for k in ('day_index','due_paise','collected_paise','shortfall_paise','status')} for r in rows]}
+@app.get('/api/distributor/{id}/dashboard')
+def distributor_dashboard(id:int,db=Depends(get_db)):
+    d=get(db,Distributor,id);invoices=db.query(Invoice).filter_by(distributor_id=id).all();payments=db.query(Disbursement).filter_by(distributor_id=id).all()
+    return {'id':d.id,'name':d.name,'invoices':[invoice_json(i) for i in invoices],
+      'receivables_paise':sum(i.data['grand_total_paise'] for i in invoices)-sum(p.amount_paise for p in payments),
+      'payments':[{'id':p.id,'loan_id':p.loan_id,'amount_paise':p.amount_paise,'simulated':True} for p in payments]}
+@app.post('/api/demo/reset')
+def reset(db=Depends(get_db)):
+    transactions.begin(db)
+    for table in reversed(Base.metadata.sorted_tables):
+        if table.name!='audit_events':db.execute(table.delete())
+    append(db,'demo.reset',{'simulated':True});db.commit()
+    from scripts.seed import seed
+    return {'status':'reset','seed':seed()}

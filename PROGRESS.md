@@ -4,7 +4,7 @@
 - [x] Phase 3: Invoice AI, validation, samples
 - [x] Phase 4: Offer, consent, disbursement
 - [x] Phase 5: Repayment engine
-- [ ] Phase 6: Frontend P0 + end-to-end
+- [x] Phase 6: Frontend P0 + end-to-end
 - [ ] Phase 7: Soundbox, forecasting, dashboards
 - [ ] Phase 8: Polish, documentation, fresh setup
 
@@ -19,3 +19,5 @@ Phase 3 gate: 20 tests passed including mocked valid/invalid/injected output/tim
 Phase 4 gate: 23 tests passed; missing/false consent rejected, active loan blocked, duplicate acceptance and payment replayed safely. SQLite BEGIN IMMEDIATE serializes financial writes.
 
 Phase 5 gate: 26 tests passed; exact completion, partial collections, stale day rejection, idempotent replay, overpayment cap, three-miss freeze.
+
+Phase 6 gate: 28 tests passed; Next production build and tsc passed; in-process smoke A/B/E passed. Added expiration and first-time partial-offer checks.
