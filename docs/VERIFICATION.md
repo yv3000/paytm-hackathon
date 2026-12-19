@@ -18,3 +18,7 @@ Non-failing warnings: Starlette TestClientâ€™s deprecated AnyIO alias; Node 26â€
 Browser artifacts: [desktop](screenshots/desktop.png), [mobile](screenshots/mobile.png), [mobile invoice entry](screenshots/mobile-invoice.png).
 
 Final clean-folder output: 32 passed, 1 warning in 1.70s; smoke PASS; production build PASS; tsc PASS; API and frontend startup PASS. Final browser run: 2 passed in 7.8s. Sample generation run twice produced identical hashes for all ten files.
+
+## API-key follow-up
+
+A real invoice request was attempted after configuring the key locally. Fixed a Gemini SDK schema-serialization failure that mocked generation had not covered. Added SDK schema compatibility, missing field confidence and redacted quota-error tests. Result: 35 tests passed, 1 warning in 1.41s; end-to-end smoke passed. The provider reported 429 RESOURCE_EXHAUSTED with free-tier quota limit 0; successful live extraction is not claimed. Environment file remains untracked with 0600 permissions.

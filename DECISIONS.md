@@ -18,3 +18,8 @@
 - Backend requirements include the full installed dependency freeze for reproducibility.
 - Local port 8000 is occupied by a pre-existing service. The running demo uses backend 8001 and frontend 3000; defaults remain 8000/3000. Launcher now checks for port conflicts instead of binding a wildcard socket that can hide the existing service.
 - Browser validation uses an already-installed Chromium executable because downloading the pinned older Playwright browser stalled. Test config accepts an optional PLAYWRIGHT_CHROMIUM_EXECUTABLE override.
+
+- Configured Gemini model unavailable; selected listed model models/gemini-omni-flash-preview.
+
+- User-provided Gemini credential stored only in ignored backend environment, never committed. The configured 2.5 model was unavailable at generation time; the listed omni Flash preview reached the provider but reported zero free-tier quota. A listed latest alias also returned a provider error. Local model configuration retains gemini-omni-flash-preview; no billing or quota settings were changed.
+- Gemini SDK 1.16.1 rejects additionalProperties and dictionary schemas. The wire schema now enumerates all confidence fields and omits unsupported additionalProperties; strict local Pydantic validation still rejects extra extraction fields and missing confidence fields.
