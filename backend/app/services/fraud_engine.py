@@ -1,8 +1,9 @@
+from .money import tax_amount
 GATE_ORDER = ['DUPLICATE_INVOICE','INVALID_ARITHMETIC','UNVERIFIED_DISTRIBUTOR','EXISTING_OVERDUE','ACTIVE_LOAN_EXISTS','INSUFFICIENT_HISTORY','UNAFFORDABLE_REPAYMENT','LOW_EXTRACTION_CONFIDENCE']
 
 def findings(invoice, context):
     items = invoice['line_items']
-    arithmetic = bool(items) and all(i['qty']*i['unit_price_paise']==i['amount_paise'] for i in items)
+    arithmetic = bool(items) and all(i['qty']*i['unit_price_paise']==i['amount_paise'] and tax_amount(i['amount_paise'],i['tax_pct'])==i['tax_paise'] for i in items)
     arithmetic = arithmetic and sum(i['amount_paise'] for i in items)==invoice['subtotal_paise']
     arithmetic = arithmetic and sum(i['tax_paise'] for i in items)==invoice['tax_paise']
     arithmetic = arithmetic and invoice['subtotal_paise']+invoice['tax_paise']==invoice['grand_total_paise']

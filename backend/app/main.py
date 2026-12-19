@@ -39,3 +39,30 @@ def credit_quote(body:Quote,db=Depends(get_db)):
     return {**q,'burden':q['daily_paise']/max(1,avg-m.obligations_paise)}
 @app.post('/api/credit/evaluate')
 def credit_evaluate(body:Evaluate,db=Depends(get_db)):return assess(db,get(db,Invoice,body.invoice_id),body.tenure_days)
+from fastapi import UploadFile,File,Form
+from app.services import invoice_ai
+import hashlib
+@app.post('/api/invoices/analyze')
+async def analyze(file:UploadFile=File(...),merchant_id:int=Form(1),db=Depends(get_db)):
+    get(db,Merchant,merchant_id)
+    content=await file.read(5*1024*1024+1)
+    if len(content)>5*1024*1024:fail('FILE_TOO_LARGE','Maximum upload size is 5 MB',413)
+    mime='application/pdf' if content.startswith(b'%PDF-') else 'image/png' if content.startswith(b'\x89PNG\r\n\x1a\n') else 'image/jpeg' if content.startswith(b'\xff\xd8\xff') else None
+    if not mime:fail('INVALID_FILE','Upload a PDF, PNG or JPEG',415)
+    result=await invoice_ai.extract(content,mime)
+    if 'data' in result:
+        row=save_invoice(db,result['data'],merchant_id,'live_ai',hashlib.sha256(content).hexdigest());row.status='review' if result['status']=='review' else 'uploaded'
+        result['invoice']=invoice_json(row)
+    return result
+@app.post('/api/invoices/verify')
+def verify(body:Verify,db=Depends(get_db)):
+    row=save_invoice(db,body.data.model_dump(mode='json'),body.merchant_id,'manual_entry')
+    assessment=assess(db,row)
+    return {'invoice':invoice_json(row),'assessment':assessment}
+@app.post('/api/demo/load-sample-extraction')
+def sample(body:Sample,db=Depends(get_db)):
+    merchant_id=2 if body.scenario=='E' else 3 if body.scenario=='F' else 1
+    row=save_invoice(db,sample_data(body.scenario),merchant_id,'sample_preextracted')
+    return {'invoice':invoice_json(row),'label':'Load pre-extracted sample (NOT live AI)'}
+@app.get('/api/demo/scenarios')
+def scenarios():return [{'id':k,'description':v} for k,v in {'A':'Valid ₹28,400 pharmacy invoice','B':'Duplicate of A (finance A first)','C':'Invalid arithmetic','D':'Unknown distributor','E':'Unaffordable repayment','F':'First financing: ₹15,000 partial offer'}.items()]

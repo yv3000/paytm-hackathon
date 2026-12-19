@@ -14,3 +14,6 @@ def quote(principal: int, tenure: int):
 
 def schedule(q):
     return [q['daily_paise']]*(q['tenure_days']-1)+[q['final_paise']]
+
+def tax_amount(amount_paise,tax_pct):
+    return int((Decimal(amount_paise)*Decimal(str(tax_pct))/100).quantize(Decimal('1'),rounding=ROUND_HALF_UP))
