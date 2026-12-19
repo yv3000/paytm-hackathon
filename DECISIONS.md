@@ -12,3 +12,9 @@
 - Motion transitive dependency ranges resolved to incompatible releases; pinned motion-dom and motion-utils to 12.12.1 matching framer-motion.
 - E and F use distinct invoice identities so scenario testing does not accidentally trigger A’s duplicate gate. B retains A’s identity.
 - Simulator quotes are illustrative; a refreshed offer applies the selected tenure to the full eligible principal, as prescribed by the offer formula.
+- Final UI uses labelled rupee fields for manual entry, keeping paise/JSON implementation details out of the merchant flow.
+- Main merchant settlements have a modest zero-sum 10-day pattern; 10 residual paise are allocated to the last day of each 30-day block. Monthly total is exactly ₹12,40,000 and the floored daily average remains 4,133,333 paise.
+- Demo reset retains audit history while regenerating deterministic business data. It is available only as an explicitly labelled synthetic-demo control.
+- Backend requirements include the full installed dependency freeze for reproducibility.
+- Local port 8000 is occupied by a pre-existing service. The running demo uses backend 8001 and frontend 3000; defaults remain 8000/3000. Launcher now checks for port conflicts instead of binding a wildcard socket that can hide the existing service.
+- Browser validation uses an already-installed Chromium executable because downloading the pinned older Playwright browser stalled. Test config accepts an optional PLAYWRIGHT_CHROMIUM_EXECUTABLE override.

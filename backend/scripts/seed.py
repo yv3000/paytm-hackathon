@@ -18,7 +18,7 @@ def seed():
         for i in range(1,6):db.add(Distributor(id=i,name='Metro Pharma Distributors' if i==1 else f'Synthetic Distributor {i}',gstin='27ABCDE1234F1Z5' if i==1 else f'27DIST{i:09d}'))
         db.flush()
         for i in range(1,21):
-            values=[4133333+((j%10)-4)*20000-(10000) for j in range(90)] if i in (1,3) else [100000 if i==2 else rng.randint(900000,5000000) for _ in range(90)]
+            values=[4133333+((j%10)-4)*20000-10000+(10 if j%30==29 else 0) for j in range(90)] if i in (1,3) else [100000 if i==2 else rng.randint(900000,5000000) for _ in range(90)]
             if i==4:values=[0 if j%3==0 else v for j,v in enumerate(values)]
             for j,value in enumerate(values):db.add(Settlement(merchant_id=i,date=(date.fromisoformat(DEMO_TODAY)-timedelta(days=90-j)).isoformat(),amount_paise=value))
         for _ in range(2):db.add(Loan(merchant_id=1,status='completed',total_paise=1000000,outstanding_paise=0,data={'on_time':True},next_day=31,missed=0))

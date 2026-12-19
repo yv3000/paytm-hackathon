@@ -1,0 +1,58 @@
+Clean folder: /var/folders/3s/74mb5znx7n3c2y0c1xptd0y40000gn/T/restock-fresh-_sb3fq3u/repo
+
+[notice] A new release of pip is available: 26.1.2 -> 26.3.1
+[notice] To update, run: /private/var/folders/3s/74mb5znx7n3c2y0c1xptd0y40000gn/T/restock-fresh-_sb3fq3u/repo/.venv/bin/python -m pip install --upgrade pip
+{"distributors": 5, "invoices": 50, "merchants": 20, "settlements": 1800}
+Generated A–E PDF and PNG invoices
+................................                                         [100%]
+=============================== warnings summary ===============================
+tests/test_core.py::test_main_score
+  /private/var/folders/3s/74mb5znx7n3c2y0c1xptd0y40000gn/T/restock-fresh-_sb3fq3u/repo/.venv/lib/python3.12/site-packages/starlette/testclient.py:37: DeprecationWarning: The anyio.abc.BlockingPortal alias is deprecated, use anyio.from_thread.BlockingPortal instead.
+    _PortalFactoryType = typing.Callable[[], typing.ContextManager[anyio.abc.BlockingPortal]]
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+32 passed, 1 warning in 1.70s
+PASS: A eligible → consent → distributor payment → 7 repayments; B duplicate blocked; E unaffordable blocked
+npm warn deprecated recharts@2.15.3: 1.x and 2.x branches are no longer active. Bump to Recharts v3 to receive latest features and bugfixes. See https://github.com/recharts/recharts/wiki/3.0-migration-guide
+
+added 100 packages in 3s
+npm warn install-scripts 3 packages have install scripts not yet covered by allowScripts:
+npm warn install-scripts   @tailwindcss/oxide@4.1.7 (postinstall: node ./scripts/install.js)
+npm warn install-scripts   fsevents@2.3.2 (install: (install scripts present))
+npm warn install-scripts   sharp@0.34.5 (install: node install/check.js || npm run build)
+npm warn install-scripts
+npm warn install-scripts Run `npm install-scripts ls` to review, or `npm install-scripts approve <pkg>` to allow.
+
+> paytm-restock@1.0.0 build
+> next build
+
+   ▲ Next.js 15.5.9
+
+   Creating an optimized production build ...
+(node:96287) [DEP0205] DeprecationWarning: `module.register()` is deprecated. Use `module.registerHooks()` instead.
+(Use `node --trace-deprecation ...` to show where the warning was created)
+ ✓ Compiled successfully in 2.8s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/4) ...
+   Generating static pages (1/4) 
+   Generating static pages (2/4) 
+   Generating static pages (3/4) 
+ ✓ Generating static pages (4/4)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ○ /                                     158 kB         260 kB
+└ ○ /_not-found                             1 kB         103 kB
++ First Load JS shared by all             102 kB
+  ├ chunks/255-dc5f45a243dc3a80.js       45.7 kB
+  ├ chunks/4bd1b696-409494caf8c83275.js  54.2 kB
+  └ other shared chunks (total)          1.97 kB
+
+
+○  (Static)  prerendered as static content
+
+PASS startup: http://localhost:8101/health
+PASS startup: http://localhost:3101
+PASS: fresh-folder README setup, tests, smoke, production build, TypeScript and both HTTP servers

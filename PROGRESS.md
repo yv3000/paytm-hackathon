@@ -6,7 +6,7 @@
 - [x] Phase 5: Repayment engine
 - [x] Phase 6: Frontend P0 + end-to-end
 - [x] Phase 7: Soundbox, forecasting, dashboards
-- [ ] Phase 8: Polish, documentation, fresh setup
+- [x] Phase 8: Polish, documentation, fresh setup
 
 Gates are recorded below only after execution.
 
@@ -23,3 +23,5 @@ Phase 5 gate: 26 tests passed; exact completion, partial collections, stale day 
 Phase 6 gate: 28 tests passed; Next production build and tsc passed; in-process smoke A/B/E passed. Added expiration and first-time partial-offer checks.
 
 Phase 7 gate: 32 tests passed; production build + tsc passed; smoke passed. Forecast arithmetic, all three fallback languages, portfolio/distributor totals verified.
+
+Phase 8 gate: clean-folder README installation in a new Python venv and node_modules passed: 32 pytest tests (1 non-failing deprecation warning), smoke A/B/E, production build, TypeScript, API health and frontend HTTP startup. Two Playwright browser tests passed (7.8s), desktop/mobile screenshots inspected; no mobile document overflow. Generated PDF/PNG files regenerated twice with identical hashes. git diff --check clean. Live Gemini remains skipped: no key.

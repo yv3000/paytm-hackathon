@@ -13,7 +13,7 @@ def get(db,model,id):
 def sample_data(scenario='A'):
     return dict(invoice_number='MP-2026-2840' if scenario in 'AB' else 'MP-2026-'+scenario,invoice_date='2026-12-20',due_date='2027-01-19',
       distributor_name='Metro Pharma Distributors' if scenario!='D' else 'Unknown Supplier',distributor_gstin='27ABCDE1234F1Z5' if scenario!='D' else '27UNKNOWN0000Z1',
-      merchant_name='Shree Medical & General Store',merchant_gstin='27SHREE1234F1Z5',
+      merchant_name='Synthetic Merchant 02' if scenario=='E' else 'Synthetic Merchant 03' if scenario=='F' else 'Shree Medical & General Store',merchant_gstin='27DEMO000000002' if scenario=='E' else '27DEMO000000003' if scenario=='F' else '27SHREE1234F1Z5',
       line_items=[dict(name='Pharmacy restock assortment',qty=100,unit_price_paise=25000,amount_paise=2500000,tax_paise=300000,tax_pct=12),dict(name='Medical essentials',qty=10,unit_price_paise=4000,amount_paise=40000,tax_paise=0,tax_pct=0)],
       subtotal_paise=2540000,tax_paise=300000,grand_total_paise=2840000 if scenario!='C' else 2850000,confidence={'invoice_number':.99,'totals':.99,'line_items':.98},uncertainty_notes=[])
 

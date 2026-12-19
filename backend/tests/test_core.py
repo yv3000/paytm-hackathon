@@ -13,7 +13,9 @@ def test_main_score(client):
 
 def test_api(client):
     assert client.get('/api/merchants/1').status_code==200
-    assert len(client.get('/api/merchants/1/settlements').json())==90
+    rows=client.get('/api/merchants/1/settlements').json()
+    assert len(rows)==90
+    assert sum(r['amount_paise'] for r in rows[-30:])==124000000
     assert client.post('/api/credit/quote',json={'principal_paise':2840000}).json()['interest_paise']==42016
 
 def test_audit(client):
