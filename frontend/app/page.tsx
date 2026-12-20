@@ -373,6 +373,8 @@ export default function Home() {
   };
 
   const switchRole = (next: Role) => {
+    window.location.assign(`/login/${next === "Lending partner" ? "lender" : next.toLowerCase()}`);
+    return;
     setRole(next);
     setScreen(ROLE_DEFAULT[next]);
     setError("");
@@ -404,8 +406,7 @@ export default function Home() {
       setAiDown(false);
       setMerchantId(1);
       setDistributorId(1);
-      setRole("Merchant");
-      setScreen("Overview");
+      setScreen(ROLE_DEFAULT[role]);
       await loadMerchant(1);
       const [ms, ds] = await Promise.all([api("/merchants"), api("/distributors")]);
       setMerchants(ms);
@@ -889,24 +890,6 @@ export default function Home() {
           <b>Restock</b>
         </div>
         <div className="topactions">
-          <div className="roleseg" role="group" aria-label="Demo role">
-            {ROLE_META.map((r) => {
-              const Icon = r.icon;
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-label={r.id}
-                  aria-pressed={role === r.id}
-                  className={role === r.id ? "active" : ""}
-                  onClick={() => switchRole(r.id)}
-                >
-                  <Icon size={13} />
-                  {r.short}
-                </button>
-              );
-            })}
-          </div>
           <div className="topidentity">
             <div className="avatar" aria-hidden="true">
               {role === "Lending partner" ? "AM" : initials(identity.name)}

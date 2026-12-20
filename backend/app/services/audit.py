@@ -1,10 +1,13 @@
 import hashlib,json
+from contextvars import ContextVar
+request_actor=ContextVar("request_actor",default="demo")
 from sqlalchemy import text
 from app.models import AuditEvent
 from app.config import now
 
 def canonical(data): return json.dumps(data,sort_keys=True,separators=(',',':'),ensure_ascii=False)
 def append(db,kind,payload,actor='demo'):
+    if actor=='demo':actor=request_actor.get()
     previous=db.query(AuditEvent).order_by(AuditEvent.id.desc()).first()
     prev=previous.hash if previous else '0'*64
     ts=now().isoformat()

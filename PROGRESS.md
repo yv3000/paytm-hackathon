@@ -38,3 +38,5 @@ Post-polish gate (2026-12-20):
 - Live AI: real `demo/invoices/A.pdf` uploaded through the UI returned Live AI extraction, eligible score 100 and expected ₹28,400.00 total. Hindi “Explain my offer” returned AI-assisted wording; both generated text and the visible audited wording preserve Indian-formatted amounts. Offline template captions now use Indian grouping too.
 - Reset helper: `RESTOCK_API_PORT=8001 ./scripts/demo-reset.sh` verified.
 - Final working demo servers: backend `:8001` with the configured Flash Lite key, production frontend `:3000`.
+
+Demo login update: separate merchant/distributor/lender portals, visible demo credentials, tab-local session gating and sign out; role-specific dashboards preserved. Lender sees shared audit activity with actor labels and automatic refresh. Verification: 40 backend tests passed, production build and TypeScript passed; three browser login/dashboard/logout checks passed. Access is explicitly demo-only, not server-enforced authentication. Existing role-switch lifecycle browser tests predate the new login flow; targeted login tests were added.

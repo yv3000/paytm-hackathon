@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import "./globals.css";
+import DemoAccess from "./demo-access";
 export const metadata: Metadata = {
   title: "Paytm Restock | Credit at the right moment",
   description:
@@ -12,7 +13,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body><DemoAccess>{children}</DemoAccess></body>
     </html>
   );
 }

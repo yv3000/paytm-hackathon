@@ -56,3 +56,9 @@ See [architecture](docs/ARCHITECTURE.md), [three-minute script](docs/DEMO_SCRIPT
 ## Deployment
 
 Local operation is primary. For a private hosted demonstration, a persistent Python web service can run `uvicorn app.main:app --host 0.0.0.0 --port $PORT` from `backend/`; install requirements and seed first. SQLite needs a persistent disk. Host the Next frontend separately with `NEXT_PUBLIC_API_URL` set before build. Update CORS to the exact frontend origin. HTTPS, authentication and restricted demo/reset access are prerequisites to exposing this beyond a private demo. No deployment has been performed. Production requires a regulated lending partner and legal review.
+
+## Separate demo accounts
+
+Each portal uses password `Restock@123`: `/login/merchant` (`merchant@restock.demo`), `/login/distributor` (`distributor@restock.demo`), `/login/lender` (`lender@restock.demo`). Use separate browser tabs for concurrent demos. Session access is deliberately client-side demo gating, not secure production authentication or API authorization. Credentials are visible on each demo login page.
+
+Each account opens its role-specific navigation/dashboard. Lender activity refreshes every five seconds from the shared append-only audit events, including invoice creation, assessments, offers, loan acceptance, distributor payments and collections. Actor labels come from an explicitly untrusted demo header. No real lending decisions or approvals are performed by logging in.

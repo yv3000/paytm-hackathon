@@ -6,15 +6,11 @@ export async function api(path: string, body?: unknown, key?: string): Promise<a
   try {
     response = await fetch(API + "/api" + path, {
       method: body === undefined ? "GET" : "POST",
-      headers:
-        body instanceof FormData
-          ? key
-            ? { "Idempotency-Key": key }
-            : {}
-          : {
-              "Content-Type": "application/json",
-              ...(key ? { "Idempotency-Key": key } : {}),
-            },
+      headers: {
+        ...(body instanceof FormData ? {} : {"Content-Type":"application/json"}),
+        ...(key ? {"Idempotency-Key":key} : {}),
+        "X-Demo-Actor": typeof window !== "undefined" ? sessionStorage.getItem("restock.session") || "demo" : "demo",
+      },
       body:
         body === undefined
           ? undefined

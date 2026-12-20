@@ -230,3 +230,15 @@ async def fraud_explanation(id:int,db=Depends(get_db)):
     return {**result,'decision':assessment['decision'],'reasons':assessment['reasons'],'reason_details':assessment.get('reason_details',[])}
 
 # guard against accidental namespace shadowing by route function names
+
+@app.get('/api/lender/activity')
+def lender_activity(db=Depends(get_db)):
+    return [{'id':event.id,'ts':event.ts,'actor':event.actor,'type':event.type,'payload':event.payload} for event in db.query(AuditEvent).filter(AuditEvent.type!='demo.reset').order_by(AuditEvent.id.desc()).limit(60)]
+
+from app.services.audit import request_actor
+@app.middleware('http')
+async def demo_actor_context(request,call_next):
+    actor=request.headers.get('X-Demo-Actor','demo')
+    token=request_actor.set(actor if actor in ('merchant','distributor','lender') else 'demo')
+    try:return await call_next(request)
+    finally:request_actor.reset(token)
