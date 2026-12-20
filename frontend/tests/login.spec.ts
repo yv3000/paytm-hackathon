@@ -5,7 +5,7 @@ for(const kind of ['merchant','distributor','lender']){
   await page.getByRole('button',{name:'Fill demo credentials'}).click();
   await page.getByLabel('Password',{exact:true}).fill('incorrect');
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
-  await expect(page.getByRole('alert')).toContainText('incorrect');
+  await expect(page.getByRole('alert').filter({hasText:'Demo email or password'})).toContainText('incorrect');
   await page.getByRole('button',{name:'Fill demo credentials'}).click();
   await page.getByRole('button',{name:'Sign in',exact:true}).click();
   await expect(page.getByRole('button',{name:'Sign out',exact:true})).toBeVisible();
