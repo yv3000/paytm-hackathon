@@ -10,8 +10,9 @@ from app.services.audit import install_guards,append
 from app.services.money import quote,tax_amount
 from app.services.repayment import collect
 from app.services.profiles import MERCHANT_META,DISTRIBUTOR_META
+from app.services.auth import seed_accounts
 
-SEED_VERSION=2
+SEED_VERSION=3
 
 def _confidence(**overrides):
     base={'invoice_number':.99,'invoice_date':.99,'due_date':.98,'distributor_name':.99,'distributor_gstin':.99,'merchant_name':.98,'merchant_gstin':.99,'line_items':.98,'subtotal':.99,'tax':.99,'grand_total':.99}
@@ -44,8 +45,9 @@ def _item_name(category,n):
     options=names.get(category,['Retail restock order']); return options[n%len(options)]
 
 def _clear_business(db):
+    db.query(DemoAccount).update({DemoAccount.merchant_id:None,DemoAccount.distributor_id:None})
     for table in reversed(Base.metadata.sorted_tables):
-        if table.name!='audit_events': db.execute(table.delete())
+        if table.name not in ('audit_events','demo_accounts','auth_sessions'): db.execute(table.delete())
 
 def _seed_repayments(db,loan,offer,mode,paid_days):
     schedule_days=offer['tenure_days']
@@ -82,7 +84,9 @@ def seed():
     with Session.begin() as db:
         version=db.query(AuditEvent).filter_by(type='seed.version').order_by(AuditEvent.id.desc()).first()
         current=bool(version and (version.payload or {}).get('version')==SEED_VERSION)
-        if db.query(Merchant).count() and current: return summary(db)
+        if db.query(Merchant).count() and current:
+            seed_accounts(db)
+            return summary(db)
         if db.query(Merchant).count(): _clear_business(db)
         rng=random.Random(42)
         for i in range(1,21):
@@ -171,6 +175,7 @@ def seed():
             invoice=save_invoice(db,data,mid,'synthetic_seed')
             if not skip_assessment:
                 assess(db,invoice,30)
+        seed_accounts(db)
         append(db,'seed.version',{'version':SEED_VERSION,'merchants':20,'distributors':5})
         db.flush();return summary(db)
 

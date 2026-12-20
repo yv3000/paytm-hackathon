@@ -27,13 +27,21 @@ import {
   Info,
   AlertTriangle,
   FileWarning,
+  Send,
+  LogOut,
+  ClipboardList,
+  Activity,
+  MessageSquare,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import InvoiceEditor from "./invoice-editor";
+import NemotronReview from "./nemotron-review";
+import { useAuth } from "./demo-access";
 import {
   API,
   Data,
   api,
+  applicationStatus,
   dateTime,
   decisionStatus,
   explanationSource,
@@ -79,6 +87,7 @@ const NAV_ITEMS: Record<Role, { name: string; icon: IconType }[]> = {
     { name: "Overview", icon: LayoutDashboard },
     { name: "Invoice intelligence", icon: FileSearch },
     { name: "Credit offer", icon: Wallet },
+    { name: "Financing requests", icon: ClipboardList },
     { name: "Active restock", icon: Receipt },
     { name: "Restock insights", icon: TrendingUp },
   ],
@@ -90,6 +99,8 @@ const NAV_ITEMS: Record<Role, { name: string; icon: IconType }[]> = {
   ],
   "Lending partner": [
     { name: "Portfolio", icon: Landmark },
+    { name: "Approval queue", icon: ClipboardList },
+    { name: "Activity", icon: Activity },
     { name: "Assessments", icon: FileSearch },
     { name: "Fraud alerts", icon: ShieldAlert },
     { name: "Repayment collections", icon: IndianRupee },
@@ -136,7 +147,8 @@ function BreakdownTable({ breakdown }: { breakdown?: Data }) {
 }
 
 export default function Home() {
-  const [role, setRole] = useState<Role>("Merchant");
+  const { account, logout } = useAuth();
+  const role: Role = account.role === "merchant" ? "Merchant" : account.role === "distributor" ? "Distributor" : "Lending partner";
   const [screen, setScreen] = useState("Overview");
   const [merchantId, setMerchantId] = useState(1);
   const [distributorId, setDistributorId] = useState(1);
@@ -179,6 +191,19 @@ export default function Home() {
   const [insights, setInsights] = useState<Record<number, Data>>({});
   const [insightLoading, setInsightLoading] = useState(false);
 
+  const [applications, setApplications] = useState<Data[]>([]);
+  const [applicationsLoading, setApplicationsLoading] = useState(false);
+  const [lenderFeed, setLenderFeed] = useState<Data[]>([]);
+  const [feedError, setFeedError] = useState("");
+  const [feedUpdatedAt, setFeedUpdatedAt] = useState("");
+  const [applicationFilter, setApplicationFilter] = useState("all");
+  const [appPurpose, setAppPurpose] = useState("Restock inventory");
+  const [appNote, setAppNote] = useState("");
+  const [decisionNotes, setDecisionNotes] = useState<Record<number, string>>({});
+  const [distUpdateInvoice, setDistUpdateInvoice] = useState(0);
+  const [distUpdateType, setDistUpdateType] = useState("dispatch");
+  const [distUpdateNote, setDistUpdateNote] = useState("");
+
   const [uploadFile, setUploadFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState("");
   const [distUploadFile, setDistUploadFile] = useState<File | null>(null);
@@ -196,22 +221,18 @@ export default function Home() {
 
   useEffect(() => {
     try {
-      const savedRole = localStorage.getItem("restock.role") as Role | null;
       const savedScreen = localStorage.getItem("restock.screen");
-      const savedMerchant = Number(localStorage.getItem("restock.merchant") || 1);
-      const savedDistributor = Number(localStorage.getItem("restock.distributor") || 1);
-      if (savedRole && ROLE_META.some((r) => r.id === savedRole)) {
-        setRole(savedRole);
-        const valid = NAV_ITEMS[savedRole].some((n) => n.name === savedScreen);
-        setScreen(valid && savedScreen ? savedScreen : ROLE_DEFAULT[savedRole]);
-      }
+      const savedMerchant = Number(localStorage.getItem("restock.merchant") || account.merchant_id || 1);
+      const savedDistributor = Number(localStorage.getItem("restock.distributor") || account.distributor_id || 1);
+      const valid = NAV_ITEMS[role].some((n) => n.name === savedScreen);
+      setScreen(valid && savedScreen ? savedScreen : ROLE_DEFAULT[role]);
       if (savedMerchant >= 1 && savedMerchant <= 20) setMerchantId(savedMerchant);
       if (savedDistributor >= 1 && savedDistributor <= 5) setDistributorId(savedDistributor);
     } catch {
       // Storage can be unavailable in private mode; defaults are fine.
     }
     setHydrated(true);
-  }, []);
+  }, [account.distributor_id, account.merchant_id, role]);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -258,6 +279,66 @@ export default function Home() {
     if (open) setLoan(await api(`/loans/${open.id}/repayments`));
     else setLoan(null);
   }, []);
+
+  const loadApplications = useCallback(async () => {
+    setApplicationsLoading(true);
+    try {
+      const rows = await api("/applications");
+      setApplications(rows);
+      return rows;
+    } finally {
+      setApplicationsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let live = true;
+    setApplicationsLoading(true);
+    api("/applications")
+      .then((rows) => {
+        if (live) setApplications(rows);
+      })
+      .catch(() => {
+        // Role-specific screens surface application loading failures with a retry.
+      })
+      .finally(() => {
+        if (live) setApplicationsLoading(false);
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const loadLenderLive = useCallback(async () => {
+    try {
+      const [apps, feed] = await Promise.all([api("/applications"), api("/lender/activity")]);
+      setApplications(apps);
+      setLenderFeed(feed);
+      setFeedUpdatedAt(new Date().toISOString());
+      setFeedError("");
+    } catch (e) {
+      setFeedError(e instanceof Error ? e.message : "Could not refresh live activity.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (role !== "Lending partner") return;
+    loadLenderLive();
+    const timer = setInterval(loadLenderLive, 5000);
+    return () => clearInterval(timer);
+  }, [role, loadLenderLive]);
+
+  useEffect(() => {
+    if (role !== "Merchant" || !["Financing requests", "Credit offer"].includes(screen)) return;
+    const timer = setInterval(() => {
+      api("/applications")
+        .then((rows) => setApplications(rows))
+        .catch(() => {
+          // The last loaded request list stays visible if a background refresh fails.
+        });
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [role, screen]);
 
   useEffect(() => {
     let live = true;
@@ -372,16 +453,6 @@ export default function Home() {
     setMessage("");
   };
 
-  const switchRole = (next: Role) => {
-    window.location.assign(`/login/${next === "Lending partner" ? "lender" : next.toLowerCase()}`);
-    return;
-    setRole(next);
-    setScreen(ROLE_DEFAULT[next]);
-    setError("");
-    setMessage("");
-    setAiDown(false);
-  };
-
   const reset = () =>
     run(async () => {
       await api("/demo/reset", {});
@@ -406,13 +477,25 @@ export default function Home() {
       setAiDown(false);
       setMerchantId(1);
       setDistributorId(1);
+      setDistUpdateInvoice(0);
+      setDistUpdateNote("");
+      setAppNote("");
+      setDecisionNotes({});
+      setApplications([]);
+      setLenderFeed([]);
       setScreen(ROLE_DEFAULT[role]);
       await loadMerchant(1);
       const [ms, ds] = await Promise.all([api("/merchants"), api("/distributors")]);
       setMerchants(ms);
       setDistributors(ds);
+      await loadApplications();
       setDistDash(null);
       setPortfolio(null);
+      if (role === "Distributor") setDistDash(await api("/distributor/1/dashboard"));
+      if (role === "Lending partner") {
+        setPortfolio(await api("/lender/portfolio"));
+        await loadLenderLive();
+      }
       setMessage("Synthetic demo reset. Audit history is retained.");
     }, "resetting the demo");
 
@@ -420,13 +503,16 @@ export default function Home() {
     if (role === "Merchant") {
       run(async () => {
         setMerchantLoading(true);
-        await loadMerchant(merchantId);
+        await Promise.all([loadMerchant(merchantId), loadApplications()]);
         setMerchantLoading(false);
       });
     } else if (role === "Distributor") {
       run(async () => setDistDash(await api(`/distributor/${distributorId}/dashboard`)));
     } else {
-      run(async () => setPortfolio(await api("/lender/portfolio")));
+      run(async () => {
+        setPortfolio(await api("/lender/portfolio"));
+        await loadLenderLive();
+      });
     }
   };
 
@@ -612,7 +698,7 @@ export default function Home() {
         `accept-${offer.id}`,
       );
       setLoan(await api(`/loans/${r.loan_id}/repayments`));
-      await loadMerchant(merchantId);
+      await Promise.all([loadMerchant(merchantId), loadApplications()]);
       setScreen("Active restock");
       setMessage("Offer accepted. Your simulated distributor payment is ready below.");
     }, "accepting the offer");
@@ -728,6 +814,70 @@ export default function Home() {
       setMessage("Distributor invoice created and checked.");
     }, "creating the invoice");
 
+  const submitApplication = () =>
+    run(async () => {
+      if (!offer) return;
+      const invoiceId = offer.invoice_id || invoice?.id;
+      if (!invoiceId) throw new Error("Open the invoice offer again before submitting a request.");
+      const r = await api(
+        "/applications",
+        { invoice_id: invoiceId, offer_id: offer.id, purpose: appPurpose, note: appNote },
+        `application-${offer.id}`,
+      );
+      setApplications((prev) => [r, ...prev.filter((x) => x.id !== r.id)]);
+      setAppNote("");
+      setMessage("Financing request sent. The lending partner will review it before you can accept the offer.");
+      setScreen("Financing requests");
+    }, "submitting your financing request");
+
+  const decideApplication = (app: Data, decision: "approved" | "rejected") =>
+    run(async () => {
+      const r = await api(`/applications/${app.id}/decision`, {
+        decision,
+        note: decisionNotes[app.id] || "",
+      });
+      setApplications((prev) => prev.map((x) => (x.id === app.id ? r : x)));
+      setDecisionNotes((prev) => ({ ...prev, [app.id]: "" }));
+      await loadLenderLive();
+      setMessage(
+        decision === "approved"
+          ? `${app.invoice_number} approved. ${app.merchant_name} can now review and accept the offer.`
+          : `${app.invoice_number} declined. The merchant can see your note and submit a fresh request.`,
+      );
+    }, decision === "approved" ? "approving the request" : "declining the request");
+
+  const openApprovedOffer = (app: Data) => {
+    if (app.merchant_id) setMerchantId(app.merchant_id);
+    setOffer({
+      ...(app.offer || {}),
+      id: app.offer_id,
+      invoice_id: app.invoice_id,
+      expires_at: app.offer_expires_at,
+    });
+    setAmount(app.principal_paise);
+    setTenure(app.tenure_days);
+    setConsent(false);
+    setExplanation(null);
+    setVoiceNote("");
+    setMessage("");
+    setScreen("Credit offer");
+  };
+
+  const shareDistributorUpdate = () =>
+    run(async () => {
+      const invoiceId = distUpdateInvoice || distInvoices[0]?.id;
+      if (!invoiceId) throw new Error("Add an invoice before sharing an update with the lender.");
+      if (distUpdateNote.trim().length < 2) throw new Error("Add a short update note first.");
+      await api("/distributor/updates", {
+        invoice_id: invoiceId,
+        update_type: distUpdateType,
+        note: distUpdateNote,
+      });
+      setDistDash(await api(`/distributor/${distributorId}/dashboard`));
+      setDistUpdateNote("");
+      setMessage("Update sent. The lending partner can see it in live activity.");
+    }, "sharing the distributor update");
+
   const monthly = settlements.slice(-30).reduce((s, x) => s + x.amount_paise, 0);
   const completedLoans = merchant?.loans?.filter((l: Data) => l.status === "completed") || [];
   const previousLoans =
@@ -738,6 +888,15 @@ export default function Home() {
       .reduce((s: number, l: Data) => s + l.outstanding_paise, 0) || 0;
   const currentDistributor = distributors.find((d) => d.id === distributorId);
   const insight = insights[merchantId];
+  const currentApplication = offer ? applications.find((a) => a.offer_id === offer.id) || null : null;
+  const pendingApplications = applications.filter((a) => a.status === "pending_lender");
+  const applicationCounts = applications.reduce((acc: Record<string, number>, a: Data) => {
+    acc[a.status] = (acc[a.status] || 0) + 1;
+    return acc;
+  }, {});
+  const filteredApplications = applications.filter(
+    (a) => applicationFilter === "all" || a.status === applicationFilter,
+  );
 
   const identity = useMemo(() => {
     if (role === "Merchant") {
@@ -752,14 +911,15 @@ export default function Home() {
         sub: "Distributor workspace",
       };
     }
-    return { name: "Arjun Mehta", sub: "Lending partner operations" };
-  }, [role, merchant, currentDistributor, distDash]);
+    return { name: account.name, sub: account.org || "Lending partner operations" };
+  }, [role, merchant, currentDistributor, distDash, account]);
 
   const pageTitle = (() => {
     if (role === "Merchant") {
       if (screen === "Overview") return "A good day to grow your business.";
       if (screen === "Invoice intelligence") return "Invoice intelligence";
       if (screen === "Credit offer") return "Your credit offer";
+      if (screen === "Financing requests") return "Financing requests";
       if (screen === "Active restock") return "Active restock";
       return "Restock insights";
     }
@@ -770,6 +930,8 @@ export default function Home() {
       return "Payment history";
     }
     if (screen === "Portfolio") return "Lending partner portfolio";
+    if (screen === "Approval queue") return "Financing approval queue";
+    if (screen === "Activity") return "Merchant & distributor activity";
     if (screen === "Assessments") return "Credit assessments";
     if (screen === "Fraud alerts") return "Fraud and risk alerts";
     return "Repayment collections";
@@ -784,6 +946,7 @@ export default function Home() {
       }
       if (screen === "Invoice intelligence") return "Extract invoice fields, verify the arithmetic and understand every check before requesting credit.";
       if (screen === "Credit offer") return "Clear costs, a fixed repayment schedule and your explicit consent before anything moves.";
+      if (screen === "Financing requests") return "Follow each request from lender review to an approved restock.";
       if (screen === "Active restock") return "Simulated distributor payment and daily collections from your settlements.";
       return "A cautious demand view to help plan your next order.";
     }
@@ -795,6 +958,8 @@ export default function Home() {
       return "Simulated payments received against financed invoices.";
     }
     if (screen === "Portfolio") return "Active, overdue and completed restocks across synthetic merchants.";
+    if (screen === "Approval queue") return "Review merchant financing requests, with the invoice checks and distributor details beside them.";
+    if (screen === "Activity") return "Live merchant and distributor actions. This view refreshes every five seconds.";
     if (screen === "Assessments") return "Deterministic eligibility checks and score breakdowns.";
     if (screen === "Fraud alerts") return "Invoices with a failed gate or warning signal that needs a closer look.";
     return "Daily settlement collections and any shortfalls across the portfolio.";
@@ -899,6 +1064,9 @@ export default function Home() {
               <span className="small">{identity.sub}</span>
             </div>
           </div>
+          <button className="signoutbtn" type="button" onClick={() => void logout()}>
+            <LogOut size={15} /> Sign out
+          </button>
         </div>
       </header>
       <div className="shell">
@@ -950,6 +1118,8 @@ export default function Home() {
                   value={distributorId}
                   onChange={(e) => {
                     setDistributorId(Number(e.target.value));
+                    setDistUpdateInvoice(0);
+                    setDistUpdateNote("");
                     setInvoiceFilter("all");
                     setInvoiceSearch("");
                     setMessage("");
@@ -1445,6 +1615,7 @@ export default function Home() {
                           >
                             <Info size={14} /> Explain validation findings
                           </button>
+                          <NemotronReview key={invoice.id} invoiceId={invoice.id}/>
                           {fraudText && (
                             <div className="explainbox space-sm">
                               {fraudText.text}
@@ -1528,19 +1699,89 @@ export default function Home() {
                           </span>
                         </div>
                       )}
-                      <label className="consent">
-                        <input
-                          type="checkbox"
-                          checked={consent}
-                          onChange={(e) => setConsent(e.target.checked)}
-                        />
-                        <span>
-                          I have reviewed the principal, interest, total, tenure and repayment schedule. I explicitly consent to use of my invoice and settlement data for invoice financing and settlement repayment, including collections capped at 10% of daily settlements. Consent v1.
-                        </span>
-                      </label>
-                      <button className="button" disabled={!consent || busy} onClick={accept}>
-                        Accept simulated offer <ArrowRight size={16} />
-                      </button>
+                      {!currentApplication && (
+                        <div className="requestbox space">
+                          <div className="sectionhead">
+                            <div>
+                              <span className="tag amber">LENDER APPROVAL</span>
+                              <h3 className="space-sm">Request financing approval</h3>
+                              <p className="small muted">
+                                Tell the lending partner what this restock is for. They review the invoice checks and approve or decline before you can accept.
+                              </p>
+                            </div>
+                          </div>
+                          <div className="formgrid">
+                            <label className="formfield">
+                              Purpose
+                              <select
+                                aria-label="Financing purpose"
+                                value={appPurpose}
+                                onChange={(e) => setAppPurpose(e.target.value)}
+                              >
+                                <option value="Restock inventory">Restock inventory</option>
+                                <option value="Supplier payment">Supplier payment</option>
+                                <option value="Seasonal stock">Seasonal stock</option>
+                                <option value="Working capital">Working capital</option>
+                              </select>
+                            </label>
+                            <label className="formfield">
+                              Note for lender
+                              <input
+                                aria-label="Note for lender"
+                                maxLength={300}
+                                placeholder="e.g. Medicine stock for the next two weeks"
+                                value={appNote}
+                                onChange={(e) => setAppNote(e.target.value)}
+                              />
+                            </label>
+                          </div>
+                          <button className="button space" disabled={busy} onClick={submitApplication}>
+                            <Send size={15} /> Submit financing request
+                          </button>
+                        </div>
+                      )}
+                      {currentApplication?.status === "pending_lender" && (
+                        <div className="notice warn space">
+                          <span>
+                            Awaiting lender review since {dateTime(currentApplication.submitted_at)}. Consent and acceptance unlock once the request is approved.
+                            <button className="linkbtn" style={{ marginLeft: 8 }} onClick={() => navigate("Financing requests")}>
+                              Track request
+                            </button>
+                          </span>
+                        </div>
+                      )}
+                      {currentApplication?.status === "rejected" && (
+                        <div className="notice error space">
+                          <span>
+                            The lender declined this request{currentApplication.decision_note ? `: ${currentApplication.decision_note}` : "."} You can review your requests or prepare a fresh offer.
+                          </span>
+                        </div>
+                      )}
+                      {currentApplication && currentApplication.status !== "pending_lender" && currentApplication.status !== "rejected" && (
+                        <div className="notice success space">
+                          <span>
+                            Approved by {currentApplication.decided_by || "the lending partner"}{currentApplication.decision_note ? `: ${currentApplication.decision_note.replace(/[.!?]+$/, "")}` : ""}.
+                            {currentApplication.status === "accepted" ? " This offer has already been accepted." : " Review the consent below, then accept the simulated offer."}
+                          </span>
+                        </div>
+                      )}
+                      {currentApplication?.status === "approved" && (
+                        <>
+                          <label className="consent">
+                            <input
+                              type="checkbox"
+                              checked={consent}
+                              onChange={(e) => setConsent(e.target.checked)}
+                            />
+                            <span>
+                              I have reviewed the principal, interest, total, tenure and repayment schedule. I explicitly consent to use of my invoice and settlement data for invoice financing and settlement repayment, including collections capped at 10% of daily settlements. Consent v1.
+                            </span>
+                          </label>
+                          <button className="button" disabled={!consent || busy} onClick={accept}>
+                            Accept simulated offer <ArrowRight size={16} />
+                          </button>
+                        </>
+                      )}
                     </section>
 
                     <section className="card">
@@ -1681,6 +1922,111 @@ export default function Home() {
                   </EmptyState>
                 </div>
               )}
+            </>
+          )}
+
+          {role === "Merchant" && screen === "Financing requests" && (
+            <>
+              <div className="grid3">
+                <Stat
+                  label="Financing requests"
+                  value={String(applications.length)}
+                  note="Every invoice-linked request from this demo workspace"
+                  icon={<ClipboardList />}
+                />
+                <Stat
+                  label="Awaiting lender review"
+                  value={String(pendingApplications.length)}
+                  note="The lending partner approves or declines each request"
+                  icon={<Clock />}
+                />
+                <Stat
+                  label="Approved and accepted"
+                  value={String((applicationCounts.approved || 0) + (applicationCounts.accepted || 0))}
+                  note={`${applicationCounts.accepted || 0} accepted into an active restock`}
+                  icon={<CircleCheck />}
+                />
+              </div>
+              <section className="card space">
+                <div className="sectionhead">
+                  <div>
+                    <h2>Your financing requests</h2>
+                    <p className="small muted">
+                      Submit a request from a credit offer, then follow the lender decision here.
+                    </p>
+                  </div>
+                  <span className="tag gray">{applications.length} REQUESTS</span>
+                </div>
+                {applicationsLoading && !applications.length ? (
+                  <BlockSkeleton rows={3} />
+                ) : applications.length ? (
+                  <div className="requestlist">
+                    {applications.map((a) => {
+                      const st = applicationStatus[a.status] || { label: "Updated", tone: "neutral" as const };
+                      return (
+                        <article className="requestcard" key={a.id}>
+                          <div className="requesthead">
+                            <div>
+                              <span className="tag gray">{a.invoice_number || "Invoice"}</span>
+                              <h3>{a.merchant_name} · {money(a.principal_paise)}</h3>
+                              <p className="small muted">
+                                {a.distributor_name} · {a.tenure_days} days · submitted {dateTime(a.submitted_at)}
+                              </p>
+                            </div>
+                            <StatusChip label={st.label} tone={st.tone} />
+                          </div>
+                          <div className="requestgrid">
+                            <div><span>Purpose</span><strong>{a.purpose}</strong></div>
+                            <div><span>Principal</span><strong>{money(a.principal_paise)}</strong></div>
+                            <div><span>Total payable</span><strong>{money(a.total_paise)}</strong></div>
+                            <div><span>Daily installment</span><strong>{money(a.daily_paise)}</strong></div>
+                          </div>
+                          {a.note && <p className="small muted space-sm">Your note: {a.note}</p>}
+                          {a.decision_note && (
+                            <div className={`notice ${a.status === "rejected" ? "error" : "success"} space-sm`} style={{ marginBottom: 0 }}>
+                              <span>
+                                {a.status === "rejected" ? "Lender declined" : "Lender note"} from {a.decided_by || "the lending partner"}: {a.decision_note}
+                              </span>
+                            </div>
+                          )}
+                          <div className="row wrap space-sm">
+                            {a.status === "pending_lender" && (
+                              <span className="small muted">Waiting for lender review. This list refreshes automatically.</span>
+                            )}
+                            {a.status === "approved" && (
+                              <button className="button" onClick={() => openApprovedOffer(a)}>
+                                Review approved offer <ArrowRight size={16} />
+                              </button>
+                            )}
+                            {a.status === "accepted" && (
+                              <button className="button secondary" onClick={() => navigate("Active restock")}>
+                                View active restock
+                              </button>
+                            )}
+                            {a.status === "rejected" && (
+                              <button className="button secondary" onClick={() => navigate("Invoice intelligence")}>
+                                Start another request
+                              </button>
+                            )}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <EmptyState
+                    title="No financing requests yet"
+                    icon={<ClipboardList size={22} />}
+                    action={
+                      <button className="button" onClick={() => navigate("Invoice intelligence")}>
+                        Check an invoice <ArrowRight size={16} />
+                      </button>
+                    }
+                  >
+                    Check an eligible invoice, prepare an offer and submit a financing request for lender approval.
+                  </EmptyState>
+                )}
+              </section>
             </>
           )}
 
@@ -2153,6 +2499,92 @@ export default function Home() {
                           </div>
                         </div>
                       </section>
+
+                      <div className="grid2 even space">
+                        <section className="card">
+                          <div className="sectionhead">
+                            <div>
+                              <h2>Share a dispatch or payment update</h2>
+                              <p className="small muted">The lending partner sees this in live activity.</p>
+                            </div>
+                            <MessageSquare size={18} color="#009dce" />
+                          </div>
+                          <div className="stack">
+                            <label className="formfield">
+                              Invoice for update
+                              <select
+                                aria-label="Invoice for update"
+                                value={distUpdateInvoice || distInvoices[0]?.id || ""}
+                                onChange={(e) => setDistUpdateInvoice(Number(e.target.value))}
+                              >
+                                {distInvoices.map((r) => (
+                                  <option key={r.id} value={r.id}>
+                                    {r.invoice_number} · {r.merchant_name}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="formfield">
+                              Update type
+                              <select
+                                aria-label="Update type"
+                                value={distUpdateType}
+                                onChange={(e) => setDistUpdateType(e.target.value)}
+                              >
+                                <option value="dispatch">Dispatch update</option>
+                                <option value="delivery">Delivery update</option>
+                                <option value="payment_followup">Payment follow-up</option>
+                              </select>
+                            </label>
+                            <label className="formfield">
+                              Note for lender
+                              <input
+                                aria-label="Distributor note for lender"
+                                maxLength={300}
+                                placeholder="e.g. Two cartons dispatched to the store"
+                                value={distUpdateNote}
+                                onChange={(e) => setDistUpdateNote(e.target.value)}
+                              />
+                            </label>
+                            <div>
+                              <button
+                                className="button"
+                                disabled={busy || distUpdateNote.trim().length < 2}
+                                onClick={shareDistributorUpdate}
+                              >
+                                <Send size={15} /> Send update to lender
+                              </button>
+                            </div>
+                          </div>
+                        </section>
+                        <section className="card">
+                          <div className="sectionhead">
+                            <div>
+                              <h2>Updates shared with lender</h2>
+                              <p className="small muted">Latest dispatch and payment notes</p>
+                            </div>
+                            <span className="tag gray">LIVE FEED</span>
+                          </div>
+                          {(distDash.updates || []).length ? (
+                            <div className="activitylist">
+                              {(distDash.updates || []).slice(0, 6).map((u: Data) => (
+                                <div className="actrow" key={u.id}>
+                                  <span className={`actdot ${u.tone === "info" ? "" : u.tone}`} />
+                                  <div className="actbody">
+                                    <strong>{u.title}</strong>
+                                    <span>{u.detail}</span>
+                                  </div>
+                                  <span className="acttime">{dateTime(u.ts)}</span>
+                                </div>
+                              ))}
+                            </div>
+                          ) : (
+                            <EmptyState title="No updates shared yet" icon={<MessageSquare size={22} />}>
+                              Use the form to tell the lending partner about a dispatch, delivery or payment follow-up.
+                            </EmptyState>
+                          )}
+                        </section>
+                      </div>
 
                       <div className="grid2 even space">
                         <section className="card">
@@ -2648,7 +3080,235 @@ export default function Home() {
                           </button>
                         </section>
                       </div>
+                      <section className="card space">
+                        <div className="sectionhead">
+                          <div>
+                            <h2>Pending approvals</h2>
+                            <p className="small muted">
+                              {pendingApplications.length
+                                ? `${pendingApplications.length} financing ${pendingApplications.length === 1 ? "request is" : "requests are"} waiting for a lender decision.`
+                                : "No financing requests are waiting for review."}
+                            </p>
+                          </div>
+                          <button className="button" onClick={() => navigate("Approval queue")}>
+                            Review approval queue <ArrowRight size={16} />
+                          </button>
+                        </div>
+                        {pendingApplications.slice(0, 3).map((a) => (
+                          <div className="pendingrow" key={a.id}>
+                            <div>
+                              <strong>{a.invoice_number} · {a.merchant_name}</strong>
+                              <span className="small muted">
+                                {a.purpose} · {a.tenure_days} days · submitted {dateTime(a.submitted_at)}
+                              </span>
+                            </div>
+                            <b>{money(a.principal_paise)}</b>
+                          </div>
+                        ))}
+                      </section>
+                      <section className="card space">
+                        <div className="sectionhead">
+                          <div>
+                            <h2>Merchant &amp; distributor activity</h2>
+                            <p className="small muted">
+                              Live shared actions · refreshes every five seconds{feedUpdatedAt ? ` · updated ${timeOnly(feedUpdatedAt)}` : ""}
+                            </p>
+                          </div>
+                          <button className="button secondary smallbtn" onClick={() => navigate("Activity")}>
+                            Open activity <ArrowRight size={14} />
+                          </button>
+                        </div>
+                        {feedError ? (
+                          <div className="notice error" role="alert" style={{ marginBottom: 0 }}>
+                            <span>{feedError}</span>
+                            <button className="linkbtn" onClick={() => void loadLenderLive()}>Retry</button>
+                          </div>
+                        ) : lenderFeed.length ? (
+                          <div className="activitylist">
+                            {lenderFeed.slice(0, 5).map((event) => (
+                              <div className="actrow" key={event.id}>
+                                <span className={`actdot ${event.tone === "info" ? "" : event.tone}`} />
+                                <div className="actbody">
+                                  <strong>{event.title}</strong>
+                                  <span>{event.detail}</span>
+                                </div>
+                                <span className="acttime">{timeOnly(event.ts)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <div className="empty">Merchant and distributor actions will appear here as they happen.</div>
+                        )}
+                      </section>
                     </>
+                  )}
+
+                  {screen === "Approval queue" && (
+                    <>
+                      <div className="grid3">
+                        <Stat
+                          label="Awaiting review"
+                          value={String(pendingApplications.length)}
+                          note="Approve or decline with a note for the merchant"
+                          icon={<ClipboardList />}
+                        />
+                        <Stat
+                          label="Approved"
+                          value={String(applicationCounts.approved || 0)}
+                          note="Ready for merchant consent and acceptance"
+                          icon={<CircleCheck />}
+                        />
+                        <Stat
+                          label="Accepted restocks"
+                          value={String(applicationCounts.accepted || 0)}
+                          note="Approved offers the merchant has accepted"
+                          icon={<Wallet />}
+                        />
+                      </div>
+                      <section className="card space">
+                        <div className="sectionhead">
+                          <div>
+                            <h2>Financing requests</h2>
+                            <p className="small muted">
+                              Review the request, merchant checks and distributor before deciding.
+                            </p>
+                          </div>
+                          <span className="tag amber">LIVE · UPDATES EVERY 5s</span>
+                        </div>
+                        <div className="filters" style={{ marginBottom: 14 }}>
+                          <button
+                            className={"filterbtn " + (applicationFilter === "all" ? "active" : "")}
+                            onClick={() => setApplicationFilter("all")}
+                          >
+                            All <b>{applications.length}</b>
+                          </button>
+                          {Object.entries(applicationStatus).map(([key, meta]) => (
+                            <button
+                              key={key}
+                              className={"filterbtn " + (applicationFilter === key ? "active" : "")}
+                              onClick={() => setApplicationFilter(key)}
+                            >
+                              {meta.label} <b>{applicationCounts[key] || 0}</b>
+                            </button>
+                          ))}
+                        </div>
+                        {filteredApplications.length ? (
+                          <div className="requestlist">
+                            {filteredApplications.map((a) => {
+                              const st = applicationStatus[a.status] || { label: "Updated", tone: "neutral" as const };
+                              return (
+                                <article className="requestcard" key={a.id} aria-label={`Request ${a.invoice_number}`}>
+                                  <div className="requesthead">
+                                    <div>
+                                      <span className="tag gray">{a.invoice_number || "Invoice"}</span>
+                                      <h3>{a.merchant_name} · {money(a.principal_paise)}</h3>
+                                      <p className="small muted">
+                                        {a.distributor_name} · {a.tenure_days} days · submitted {dateTime(a.submitted_at)}
+                                      </p>
+                                    </div>
+                                    <StatusChip label={st.label} tone={st.tone} />
+                                  </div>
+                                  <div className="requestgrid">
+                                    <div><span>Purpose</span><strong>{a.purpose}</strong></div>
+                                    <div><span>Invoice total</span><strong>{money(a.invoice_amount_paise)}</strong></div>
+                                    <div><span>Total payable</span><strong>{money(a.total_paise)}</strong></div>
+                                    <div><span>Daily installment</span><strong>{money(a.daily_paise)}</strong></div>
+                                  </div>
+                                  {a.note && <p className="small muted space-sm">Merchant note: {a.note}</p>}
+                                  <NemotronReview invoiceId={a.invoice_id}/>
+                                  {a.status === "pending_lender" ? (
+                                    <div className="decisionbox space">
+                                      <label className="formfield">
+                                        Lender note (optional)
+                                        <input
+                                          aria-label={`Lender note for ${a.invoice_number}`}
+                                          maxLength={300}
+                                          placeholder="e.g. Repayment plan and stock need verified"
+                                          value={decisionNotes[a.id] || ""}
+                                          onChange={(e) => setDecisionNotes((prev) => ({ ...prev, [a.id]: e.target.value }))}
+                                        />
+                                      </label>
+                                      <div className="row wrap">
+                                        <span className="small muted">AI checks are advisory. You make the simulated decision.</span>
+                                        <div className="row">
+                                          <button
+                                            className="button secondary"
+                                            disabled={busy}
+                                            onClick={() => decideApplication(a, "rejected")}
+                                          >
+                                            Decline request
+                                          </button>
+                                          <button
+                                            className="button"
+                                            disabled={busy}
+                                            onClick={() => decideApplication(a, "approved")}
+                                          >
+                                            Approve request
+                                          </button>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <div className={`notice ${a.status === "rejected" ? "error" : "success"} space-sm`} style={{ marginBottom: 0 }}>
+                                      <span>
+                                        {a.status === "rejected" ? "Declined" : "Approved"} by {a.decided_by || "the lending partner"}
+                                        {a.decided_at ? ` on ${dateTime(a.decided_at)}` : ""}
+                                        {a.decision_note ? ` · ${a.decision_note}` : ""}
+                                      </span>
+                                    </div>
+                                  )}
+                                </article>
+                              );
+                            })}
+                          </div>
+                        ) : (
+                          <EmptyState title="No requests match this filter" icon={<ClipboardList size={22} />}>
+                            Try another status. New merchant requests appear here automatically.
+                          </EmptyState>
+                        )}
+                      </section>
+                    </>
+                  )}
+
+                  {screen === "Activity" && (
+                    <section className="card">
+                      <div className="sectionhead">
+                        <div>
+                          <h2>Latest shared actions</h2>
+                          <p className="small muted">
+                            Live shared actions · refreshes every five seconds{feedUpdatedAt ? ` · updated ${timeOnly(feedUpdatedAt)}` : ""}
+                          </p>
+                        </div>
+                        <span className="tag amber">LIVE FEED</span>
+                      </div>
+                      {feedError && (
+                        <div className="notice error" role="alert">
+                          <span>{feedError}</span>
+                          <button className="linkbtn" onClick={() => void loadLenderLive()}>Retry</button>
+                        </div>
+                      )}
+                      {lenderFeed.length ? (
+                        <div className="activitylist">
+                          {lenderFeed.map((event) => (
+                            <div className="actrow" key={event.id}>
+                              <span className={`actdot ${event.tone === "info" ? "" : event.tone}`} />
+                              <div className="actbody">
+                                <strong>
+                                  {event.title}
+                                  <span className="actorpill">{event.actor_label}</span>
+                                </strong>
+                                <span>{event.detail}</span>
+                              </div>
+                              <span className="acttime">{dateTime(event.ts)}</span>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <EmptyState title="No shared activity yet" icon={<Activity size={22} />}>
+                          Merchant financing requests and distributor invoice or dispatch updates will appear here.
+                        </EmptyState>
+                      )}
+                    </section>
                   )}
 
                   {screen === "Assessments" && (

@@ -4,11 +4,19 @@ Next.js App Router → FastAPI → SQLAlchemy/SQLite. Gemini is called only from
 
 ## Data and state
 
-Merchant, Distributor, Invoice, InvoiceItem, Settlement, RiskAssessment, CreditOffer, Consent, Loan, Disbursement, Repayment, Operation and AuditEvent are persisted. Structured assessment breakdowns and offer money fields use JSON payloads within their relational records. Money values in these payloads are integers, not JSON floats. No production migration framework is included.
+Merchant, Distributor, Invoice, InvoiceItem, Settlement, RiskAssessment, CreditOffer, Consent, Loan, Disbursement, Repayment, Operation, AuditEvent, DemoAccount, AuthSession and FinancingApplication are persisted. Structured assessment breakdowns and offer money fields use JSON payloads within their relational records. Money values in these payloads are integers, not JSON floats. No production migration framework is included.
 
 Invoice states: uploaded → verified/review/blocked → financed → paid. The last state indicates full repayment, not distributor receipt; the Disbursement table records distributor payment independently. Uploading does not create an offer. Acceptance creates a loan only after consent and a fresh eligibility check. A separate explicit action simulates distributor payment; collection requires that payment.
 
 The demo date is 2026-12-20. Offer time adds monotonic process elapsed time, so 15-minute expiry works within a running demo. Restarting resets elapsed time (a documented prototype limitation). Repayment day indexes are relative to the loan. Simulated settlement inputs are recorded through collections and do not rewrite historical settlement data.
+
+## Demo sessions and financing requests
+
+Three seeded `DemoAccount` rows represent merchant, distributor and lender identities. Passwords are PBKDF2-SHA256 hashes (120,000 iterations, random salt); login returns a random bearer token whose SHA-256 hash is stored in `AuthSession` with a 12-hour expiry. The browser keeps only the token in tab-local `sessionStorage`; logout revokes the session. `require_account`/`require_role` guard `/api/auth/me`, `/api/applications`, lender decisions, distributor updates and `/api/lender/activity`. This is demo authentication, not production identity proof: credentials are visible, roles do not scope legacy merchant/distributor records, and legacy financing endpoints retain their original contract.
+
+A `FinancingApplication` links one `CreditOffer` to its invoice, merchant and distributor, with status `pending_lender → approved/rejected → accepted`. Submitting requires the offer be in `offered` state, extends no expiry, and moves the offer to `pending_approval`; the accept endpoint rejects `offered` with `APPROVAL_REQUIRED`, `pending_approval` with `APPROVAL_PENDING` and rejected requests with `APPLICATION_REJECTED`. Only a lender bearer session may decide a pending request. Approval rechecks eligibility, sets the offer to `approved`, extends its expiry by 30 minutes, and stores lender name/note/time. The merchant then accepts with explicit consent and fresh eligibility check; acceptance marks the application `accepted`. Decisions are idempotent for the same outcome and conflict on a late opposite decision. New offers are blocked while an application for the invoice is pending or approved.
+
+`DistributorUpdate` requests append `distributor.update` audit events for dispatch, delivery or payment follow-up notes. `distributor_dashboard` returns that distributor's latest updates; `lender_activity` describes the latest shared events in plain language with role labels. The lender workspace polls applications and activity every five seconds.
 
 ## Money
 
@@ -36,7 +44,7 @@ Limit = min(mean×30 / 5, ₹50,000, ₹50,000×score/100 floored to ₹100). No
 
 Financial writes use SQLite BEGIN IMMEDIATE to serialize checks and changes. Idempotency-Key and a unique Operation key persist the canonical request/result; reused keys with changed payloads fail. Unique loan invoice/offer, disbursement loan/key, and (loan_id, day_index) repayment constraints provide additional guards. Same-key retries return the stored response; stale day indexes cannot advance another day.
 
-Audit writes occur within the same transaction. Each hash covers previous hash + canonical JSON containing timestamp, actor, event type and payload. SQLite triggers reject UPDATE and DELETE. Demo reset clears business tables and appends a reset event, preserving audit history. This is local tamper-evidence, not protection against a database administrator altering schema or storage.
+Audit writes occur within the same transaction. Each hash covers previous hash + canonical JSON containing timestamp, actor, event type and payload. SQLite triggers reject UPDATE and DELETE. Demo reset clears business tables while preserving audit history, demo accounts and auth sessions (account FK links are nulled before reseeding) and appends a reset event. This is local tamper-evidence, not protection against a database administrator altering schema or storage.
 
 Collections = min(due including carry, outstanding, available settlement, authorised amount, floor(10% of settlement)). Zero collection counts as a missed day. Three cumulative misses freeze future financing. Existing collections can continue; completion sets outstanding to zero. Seeded overdue debt remains visible in the portfolio; seeded historic completed loans have no newly simulated collection rows.
 

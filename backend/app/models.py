@@ -1,4 +1,4 @@
-from sqlalchemy import Column,Integer,String,Boolean,JSON,ForeignKey,UniqueConstraint
+from sqlalchemy import Column,Integer,String,Boolean,JSON,ForeignKey,UniqueConstraint,Text
 from .database import Base
 class Merchant(Base):
     __tablename__='merchants'
@@ -45,3 +45,25 @@ class Operation(Base):
 class AuditEvent(Base):
     __tablename__='audit_events'
     id=Column(Integer,primary_key=True); ts=Column(String); actor=Column(String); type=Column(String); payload=Column(JSON); prev_hash=Column(String); hash=Column(String)
+
+
+class DemoAccount(Base):
+    __tablename__='demo_accounts'
+    id=Column(Integer,primary_key=True); email=Column(String,unique=True,nullable=False,index=True)
+    password_hash=Column(String,nullable=False); role=Column(String,nullable=False)
+    name=Column(String,nullable=False); org=Column(String,default='')
+    merchant_id=Column(Integer,ForeignKey('merchants.id'),nullable=True); distributor_id=Column(Integer,ForeignKey('distributors.id'),nullable=True)
+
+class AuthSession(Base):
+    __tablename__='auth_sessions'
+    id=Column(Integer,primary_key=True); token_hash=Column(String,unique=True,nullable=False,index=True)
+    account_id=Column(Integer,ForeignKey('demo_accounts.id'),nullable=False); created_at=Column(String); expires_at=Column(String)
+
+class FinancingApplication(Base):
+    __tablename__='financing_applications'
+    id=Column(Integer,primary_key=True); merchant_id=Column(Integer,ForeignKey('merchants.id'),nullable=False)
+    distributor_id=Column(Integer,ForeignKey('distributors.id'),nullable=True); invoice_id=Column(Integer,ForeignKey('invoices.id'),nullable=False)
+    offer_id=Column(Integer,ForeignKey('credit_offers.id'),unique=True,nullable=False)
+    status=Column(String,default='pending_lender'); purpose=Column(String,default='Restock inventory'); note=Column(Text,default='')
+    data=Column(JSON); decision_note=Column(Text,default=''); decided_by=Column(String,nullable=True)
+    submitted_at=Column(String); decided_at=Column(String,nullable=True); idempotency_key=Column(String,unique=True,nullable=True)

@@ -57,3 +57,19 @@ class Simulate(Strict):
 class Voice(Strict):
     offer_id:int
     language:Literal['en-IN','hi-IN','mr-IN']='en-IN'
+
+class Login(Strict):
+    email:str=Field(min_length=3,max_length=200)
+    password:str=Field(min_length=1,max_length=200)
+class ApplicationCreate(Strict):
+    invoice_id:int=Field(strict=True,ge=1)
+    offer_id:int=Field(strict=True,ge=1)
+    purpose:str=Field(default='Restock inventory',min_length=2,max_length=80)
+    note:str=Field(default='',max_length=300)
+class ApplicationDecision(Strict):
+    decision:Literal['approved','rejected']
+    note:str=Field(default='',max_length=300)
+class DistributorUpdate(Strict):
+    invoice_id:int=Field(strict=True,ge=1)
+    update_type:Literal['dispatch','delivery','payment_followup']
+    note:str=Field(min_length=2,max_length=300)

@@ -52,7 +52,7 @@ def save_invoice(db,data,merchant_id,source,file_hash=None):
     row=Invoice(merchant_id=merchant_id,distributor_id=distributor.id if distributor else None,data=data,source=source,fingerprint=fingerprint,file_hash=file_hash,status='uploaded')
     db.add(row);db.flush()
     for item in data['line_items']:db.add(InvoiceItem(invoice_id=row.id,data=item))
-    append(db,'invoice.created',{'invoice_id':row.id,'source':source})
+    append(db,'invoice.created',{'invoice_id':row.id,'source':source,'merchant_id':merchant_id,'distributor_id':row.distributor_id,'invoice_number':data.get('invoice_number'),'grand_total_paise':data.get('grand_total_paise',0)})
     return row
 
 def _arithmetic_detail(data):

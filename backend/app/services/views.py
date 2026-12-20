@@ -1,6 +1,7 @@
 from app.models import *
 from app.services.core import inr, merchant_info, pretty_date
 from app.services.profiles import DISTRIBUTOR_META, MERCHANT_META
+from app.services.workflow import describe_event
 
 def _merchant_name(db,id):
     m=db.get(Merchant,id) if id else None
@@ -90,9 +91,11 @@ def distributor_dashboard(db,id):
             'amount_paise':p.amount_paise,'simulated':True,'paid_on':paid_on.get(p.loan_id)})
     total_invoiced=sum(r['amount_paise'] for r in rows)
     payments_received=sum(r['amount_paise'] for r in payments)
+    updates=[describe_event(db,e) for e in db.query(AuditEvent).filter_by(type='distributor.update').order_by(AuditEvent.id.desc()).all()
+             if (e.payload or {}).get('distributor_id')==id][:12]
     return {'id':d.id,'name':d.name,'invoices':rows,'total_invoiced_paise':total_invoiced,
         'receivables_paise':sum(r['receivable_paise'] for r in rows),'payments_received_paise':payments_received,
-        'payments':payments,'simulated':True}
+        'payments':payments,'simulated':True,'updates':updates}
 
 def get_distributor(db,id):
     d=db.get(Distributor,id)

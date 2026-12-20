@@ -1,4 +1,6 @@
+import os
 from fastapi import FastAPI,Depends,Request,Header,UploadFile,File,Form
+from typing import Annotated
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
@@ -11,9 +13,23 @@ from app.services.core import *
 from app.services.money import quote
 from app.services.audit import install_guards
 from app.services.views import merchant_activity,distributor_dashboard,lender_portfolio
+from app.services import auth as auth_service, workflow
 app=FastAPI(title='Paytm Restock · Unofficial simulated prototype')
-app.add_middleware(CORSMiddleware,allow_origins=['http://localhost:3000'],allow_methods=['*'],allow_headers=['*'])
+app.add_middleware(CORSMiddleware,allow_origins=['http://localhost:3000']+[origin.strip() for origin in os.getenv('CORS_ORIGINS','').split(',') if origin.strip()],allow_methods=['*'],allow_headers=['*'])
 Base.metadata.create_all(engine);install_guards(engine)
+
+def _bearer(authorization:Annotated[str|None,Header()]=None):
+    if not authorization or not authorization.lower().startswith('bearer '): fail('AUTH_REQUIRED','Sign in to continue.',401)
+    return authorization.split(' ',1)[1].strip()
+def require_account(token:str=Depends(_bearer),db=Depends(get_db)):
+    account=auth_service.authenticate(db,token)
+    if not account: fail('AUTH_REQUIRED','Your session expired. Sign in again.',401)
+    return account
+def require_role(*roles):
+    def dep(account=Depends(require_account)):
+        if account.role not in roles: fail('FORBIDDEN','This workspace is not available for your role.',403)
+        return account
+    return dep
 @app.exception_handler(HTTPException)
 async def http_error(request,exc):return JSONResponse(status_code=exc.status_code,content=exc.detail if isinstance(exc.detail,dict) else {'code':'HTTP_ERROR','message':str(exc.detail),'details':{}})
 @app.exception_handler(RequestValidationError)
@@ -24,6 +40,18 @@ async def integrity_error(request,exc):return JSONResponse(status_code=409,conte
 async def unexpected_error(request,exc):return JSONResponse(status_code=500,content={'code':'INTERNAL_ERROR','message':'The operation could not be completed','details':{}})
 @app.get('/health')
 def health():return {'status':'ok','simulated':True}
+
+@app.post('/api/auth/login')
+def auth_login(body:Login,db=Depends(get_db)):
+    return auth_service.login(db,body.email,body.password)
+@app.get('/api/auth/me')
+def auth_me(account=Depends(require_account)):
+    return auth_service.public_account(account)
+@app.post('/api/auth/logout')
+def auth_logout(authorization:Annotated[str|None,Header()]=None,db=Depends(get_db)):
+    token=None
+    if authorization and authorization.lower().startswith('bearer '): token=authorization.split(' ',1)[1].strip()
+    return auth_service.logout(db,token)
 
 @app.get('/api/distributors')
 def distributors(db=Depends(get_db)):
@@ -109,10 +137,12 @@ def offer(body:Evaluate,db=Depends(get_db)):
     transactions.begin(db)
     invoice=get(db,Invoice,body.invoice_id);assessment=assess(db,invoice,body.tenure_days)
     if assessment['decision']!='eligible':fail('NOT_ELIGIBLE','Invoice is not eligible for an offer',409,assessment)
+    existing=db.query(FinancingApplication).filter(FinancingApplication.invoice_id==invoice.id,FinancingApplication.status.in_(['pending_lender','approved'])).first()
+    if existing:fail('APPLICATION_PENDING','A financing request for this invoice is already awaiting review or approved.',409)
     data=make_offer(invoice.data['grand_total_paise'],assessment,body.tenure_days)
     row=CreditOffer(invoice_id=invoice.id,data=data,expires_at=(now()+timedelta(minutes=15)).isoformat());db.add(row);db.flush()
     append(db,'offer.created',{'offer_id':row.id,'invoice_id':invoice.id,'merchant_id':invoice.merchant_id,**data})
-    return {'id':row.id,**data,'expires_at':row.expires_at,'assessment':assessment}
+    return {'id':row.id,'invoice_id':invoice.id,**data,'expires_at':row.expires_at,'assessment':assessment}
 
 @app.post('/api/credit/accept')
 def accept(body:Accept,idempotency_key:str=Header(...),db=Depends(get_db)):
@@ -121,7 +151,11 @@ def accept(body:Accept,idempotency_key:str=Header(...),db=Depends(get_db)):
     if old:return old
     if set(body.consent.purposes)!={'invoice_financing','settlement_repayment'} or set(body.consent.data_categories)!={'invoice','settlements'}:fail('CONSENT_REQUIRED','Explicit invoice and settlement consent is required')
     offer=get(db,CreditOffer,body.offer_id)
-    if offer.status!='offered':fail('OFFER_ALREADY_ACCEPTED','Offer has already been accepted',409)
+    if offer.status=='offered':fail('APPROVAL_REQUIRED','Submit a financing request and wait for lender approval before accepting.',409)
+    if offer.status=='pending_approval':fail('APPROVAL_PENDING','Lender approval is still pending for this offer.',409)
+    if offer.status=='rejected':fail('APPLICATION_REJECTED','The lender declined this financing request.',409)
+    if offer.status not in ('approved','accepted'):fail('OFFER_NOT_AVAILABLE','This offer can no longer be accepted.',409)
+    if offer.status!='approved':fail('OFFER_ALREADY_ACCEPTED','Offer has already been accepted',409)
     if now()>datetime.fromisoformat(offer.expires_at):fail('OFFER_EXPIRED','Offer expired; request another offer',409)
     invoice=get(db,Invoice,offer.invoice_id);assessment=assess(db,invoice,offer.data['tenure_days'])
     if assessment['decision']!='eligible':fail('NOT_ELIGIBLE','Eligibility changed',409,assessment)
@@ -129,6 +163,8 @@ def accept(body:Accept,idempotency_key:str=Header(...),db=Depends(get_db)):
     db.add(Consent(offer_id=offer.id,language=consent.language,text_version=consent.text_version,accepted_at=now().isoformat(),purposes=consent.purposes,data_categories=consent.data_categories))
     loan=Loan(merchant_id=invoice.merchant_id,invoice_id=invoice.id,offer_id=offer.id,status='active',total_paise=offer.data['total_paise'],outstanding_paise=offer.data['total_paise'],data=offer.data,idempotency_key=idempotency_key,next_day=1,missed=0)
     db.add(loan);db.flush();offer.status='accepted';invoice.status='financed'
+    application=db.query(FinancingApplication).filter_by(offer_id=offer.id).first()
+    if application: application.status='accepted'
     result={'loan_id':loan.id,'status':loan.status,'outstanding_paise':loan.outstanding_paise,'simulated':True}
     transactions.record(db,idempotency_key,payload,result);append(db,'loan.accepted',{**result,'merchant_id':invoice.merchant_id,'invoice_id':invoice.id})
     return result
@@ -196,8 +232,9 @@ def distributor_dashboard_api(id:int,db=Depends(get_db)):
 @app.post('/api/demo/reset')
 def reset(db=Depends(get_db)):
     transactions.begin(db)
+    db.query(DemoAccount).update({DemoAccount.merchant_id:None,DemoAccount.distributor_id:None})
     for table in reversed(Base.metadata.sorted_tables):
-        if table.name!='audit_events':db.execute(table.delete())
+        if table.name not in ('audit_events','demo_accounts','auth_sessions'):db.execute(table.delete())
     append(db,'demo.reset',{'simulated':True});db.commit()
     from scripts.seed import seed
     return {'status':'reset','seed':seed()}
@@ -231,14 +268,48 @@ async def fraud_explanation(id:int,db=Depends(get_db)):
 
 # guard against accidental namespace shadowing by route function names
 
+@app.get('/api/applications')
+def applications_api(account=Depends(require_account),db=Depends(get_db)):
+    return workflow.applications_for(db,account.role)
+@app.post('/api/applications')
+def submit_application_api(body:ApplicationCreate,idempotency_key:str=Header(...),account=Depends(require_role('merchant')),db=Depends(get_db)):
+    return workflow.submit_application(db,account,body,idempotency_key)
+@app.post('/api/applications/{id}/decision')
+def decide_application_api(id:int,body:ApplicationDecision,account=Depends(require_role('lender')),db=Depends(get_db)):
+    return workflow.decide_application(db,account,id,body)
+@app.post('/api/distributor/updates')
+def distributor_update_api(body:DistributorUpdate,account=Depends(require_role('distributor')),db=Depends(get_db)):
+    return workflow.add_distributor_update(db,body)
 @app.get('/api/lender/activity')
-def lender_activity(db=Depends(get_db)):
-    return [{'id':event.id,'ts':event.ts,'actor':event.actor,'type':event.type,'payload':event.payload} for event in db.query(AuditEvent).filter(AuditEvent.type!='demo.reset').order_by(AuditEvent.id.desc()).limit(60)]
+def lender_activity_api(account=Depends(require_role('lender')),db=Depends(get_db)):
+    return workflow.lender_activity(db)
 
 from app.services.audit import request_actor
 @app.middleware('http')
 async def demo_actor_context(request,call_next):
-    actor=request.headers.get('X-Demo-Actor','demo')
-    token=request_actor.set(actor if actor in ('merchant','distributor','lender') else 'demo')
+    actor='demo'
+    authorization=request.headers.get('Authorization','')
+    if authorization.lower().startswith('bearer '):
+        role=auth_service.resolve_token_role(authorization.split(' ',1)[1].strip())
+        if role in ('merchant','distributor','lender'): actor=role
+    if actor=='demo':
+        header_actor=request.headers.get('X-Demo-Actor','demo')
+        if header_actor in ('merchant','distributor','lender'): actor=header_actor
+    token=request_actor.set(actor)
     try:return await call_next(request)
     finally:request_actor.reset(token)
+
+@app.post('/api/invoices/{id}/nemotron-review')
+async def nemotron_review(id:int,account=Depends(require_account),db=Depends(get_db)):
+    from app.services.nemotron import review
+    invoice=get(db,Invoice,id)
+    if account.role=='merchant' and invoice.merchant_id!=account.merchant_id:fail('FORBIDDEN','Invoice belongs to another merchant.',403)
+    if account.role=='distributor' and invoice.distributor_id!=account.distributor_id:fail('FORBIDDEN','Invoice belongs to another distributor.',403)
+    assessment=assess(db,invoice,persist=False)
+    state={'task':'Advise human reviewer of a synthetic restock invoice. No permission to approve loans or disburse funds.',
+        'invoice_total_paise':invoice.data['grand_total_paise'],'confidence':invoice.data['confidence'],
+        'uncertainty_notes':invoice.data.get('uncertainty_notes',[]),'deterministic_decision':assessment['decision'],
+        'reasons':assessment['reasons'],'warnings':assessment.get('warnings',[])}
+    result=await review(state)
+    append(db,'ai.reviewed',{'invoice_id':id,'provider':'NVIDIA','status':result['status'],'advisory_only':True})
+    return {**result,'invoice_id':id,'deterministic_decision':assessment['decision']}

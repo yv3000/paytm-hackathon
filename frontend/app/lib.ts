@@ -3,13 +3,17 @@ export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export async function api(path: string, body?: unknown, key?: string): Promise<any> {
   let response: Response;
+  const token = typeof window !== "undefined" ? sessionStorage.getItem("restock.session") || "" : "";
+  const storedRole = typeof window !== "undefined" ? localStorage.getItem("restock.role") || "" : "";
+  const actor = storedRole === "Lending partner" ? "lender" : storedRole.toLowerCase();
   try {
     response = await fetch(API + "/api" + path, {
       method: body === undefined ? "GET" : "POST",
       headers: {
         ...(body instanceof FormData ? {} : {"Content-Type":"application/json"}),
         ...(key ? {"Idempotency-Key":key} : {}),
-        "X-Demo-Actor": typeof window !== "undefined" ? sessionStorage.getItem("restock.session") || "demo" : "demo",
+        ...(token ? {"Authorization": `Bearer ${token}`} : {}),
+        "X-Demo-Actor": ["merchant","distributor","lender"].includes(actor) ? actor : "demo",
       },
       body:
         body === undefined
@@ -29,7 +33,10 @@ export async function api(path: string, body?: unknown, key?: string): Promise<a
   }
   if (!response.ok) {
     const message = data?.message || "The request could not be completed. Please try again.";
-    throw new Error(message);
+    const error = new Error(message) as Error & { code?: string; status?: number };
+    error.code = data?.code;
+    error.status = response.status;
+    throw error;
   }
   return data;
 }
@@ -159,3 +166,10 @@ export function humanSource(source?: string): string {
   if (sourceLabel[source]) return sourceLabel[source];
   return source.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 }
+
+export const applicationStatus: Record<string, { label: string; tone: Tone }> = {
+  pending_lender: { label: "Awaiting lender review", tone: "warn" },
+  approved: { label: "Approved", tone: "good" },
+  rejected: { label: "Declined", tone: "bad" },
+  accepted: { label: "Accepted", tone: "info" },
+};
