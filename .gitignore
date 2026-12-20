@@ -13,3 +13,4 @@ playwright-report/
 .vercel/
 .firebase/
 firebase-debug.log*
+frontend/out/
