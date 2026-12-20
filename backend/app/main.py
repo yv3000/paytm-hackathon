@@ -313,3 +313,72 @@ async def nemotron_review(id:int,account=Depends(require_account),db=Depends(get
     result=await review(state)
     append(db,'ai.reviewed',{'invoice_id':id,'provider':'NVIDIA','status':result['status'],'advisory_only':True})
     return {**result,'invoice_id':id,'deterministic_decision':assessment['decision']}
+
+from app.services import growth, transactions
+from pydantic import BaseModel, Field
+
+class InterestRequest(BaseModel):
+    service: str
+
+class PeerOfferRequest(BaseModel):
+    borrower_id: int
+    principal_paise: int = Field(gt=0,le=100000000)
+    annual_rate_bps: int = Field(ge=0,le=2400)
+    days: int = Field(ge=7,le=90)
+
+class PeerDecision(BaseModel):
+    action: str
+
+@app.get('/api/growth/services')
+def growth_services(account=Depends(require_role('merchant')),db=Depends(get_db)):
+    return growth.recommendations(db,account.merchant_id)
+
+@app.post('/api/growth/services/interest')
+def growth_interest(body:InterestRequest,account=Depends(require_role('merchant')),db=Depends(get_db)):
+    if body.service not in growth.SERVICES: fail('INVALID_SERVICE','Unknown service.')
+    transactions.begin(db)
+    if not db.query(ServiceInterest).filter_by(merchant_id=account.merchant_id,service=body.service).first():
+        db.add(ServiceInterest(merchant_id=account.merchant_id,service=body.service))
+        from app.services.audit import append
+        append(db,'service_interest',{'merchant_id':account.merchant_id,'service':body.service},account.email)
+    return {'status':'recorded','simulated':True}
+
+@app.get('/api/peer')
+def peer_dashboard(account=Depends(require_role('merchant','lender')),db=Depends(get_db)):
+    mid=account.merchant_id if account.role=='merchant' else None
+    from app.services.profiles import MERCHANT_META
+    peers=[{'id':m.id,'name':m.name} for m in db.query(Merchant).filter(Merchant.id.in_([1,2])).all() if m.id!=mid]
+    return {'loans':growth.peer_list(db,mid),'peers':peers,
+            'capacity':growth.capacity(db,mid) if mid else None,'simulated':True}
+
+@app.post('/api/peer/offers')
+def peer_offer(body:PeerOfferRequest,account=Depends(require_role('merchant')),db=Depends(get_db)):
+    transactions.begin(db)
+    if body.borrower_id not in (1,2) or body.borrower_id==account.merchant_id:
+        fail('INVALID_BORROWER','Choose another demo merchant.')
+    if body.principal_paise>growth.capacity(db,account.merchant_id)['available_paise']:
+        fail('INSUFFICIENT_SURPLUS','Amount exceeds estimated available surplus.')
+    l=PeerLoan(source_id=account.merchant_id,borrower_id=body.borrower_id,
+        principal_paise=body.principal_paise,annual_rate_bps=body.annual_rate_bps,
+        days=body.days,status='offered',created_at=now().isoformat())
+    db.add(l); db.flush()
+    from app.services.audit import append
+    append(db,'peer_offer_created',{'id':l.id},account.email)
+    return growth.peer_json(db,l)
+
+@app.post('/api/peer/{id}/decision')
+def peer_decision(id:int,body:PeerDecision,account=Depends(require_role('merchant','lender')),db=Depends(get_db)):
+    transactions.begin(db)
+    l=get(db,PeerLoan,id)
+    transition=None
+    if account.role=='merchant' and l.borrower_id==account.merchant_id:
+        transition={('offered','accept'):'pending_review',('offered','decline'):'declined',('funded','repay'):'repaid'}.get((l.status,body.action))
+    elif account.role=='merchant' and l.source_id==account.merchant_id:
+        transition={('offered','cancel'):'cancelled'}.get((l.status,body.action))
+    elif account.role=='lender':
+        transition={('pending_review','approve'):'funded',('pending_review','decline'):'declined'}.get((l.status,body.action))
+    if not transition: fail('INVALID_TRANSITION','This action is unavailable for your account or the current status.',403)
+    l.status=transition
+    from app.services.audit import append
+    append(db,'peer_status_changed',{'id':l.id,'status':l.status},account.email)
+    return growth.peer_json(db,l)

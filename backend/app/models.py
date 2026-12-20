@@ -67,3 +67,21 @@ class FinancingApplication(Base):
     status=Column(String,default='pending_lender'); purpose=Column(String,default='Restock inventory'); note=Column(Text,default='')
     data=Column(JSON); decision_note=Column(Text,default=''); decided_by=Column(String,nullable=True)
     submitted_at=Column(String); decided_at=Column(String,nullable=True); idempotency_key=Column(String,unique=True,nullable=True)
+
+class PeerLoan(Base):
+    __tablename__='peer_loans'
+    id=Column(Integer,primary_key=True)
+    source_id=Column(Integer,ForeignKey('merchants.id'),nullable=False)
+    borrower_id=Column(Integer,ForeignKey('merchants.id'),nullable=False)
+    principal_paise=Column(Integer,nullable=False)
+    annual_rate_bps=Column(Integer,nullable=False)
+    days=Column(Integer,nullable=False)
+    status=Column(String,nullable=False)
+    created_at=Column(String)
+
+class ServiceInterest(Base):
+    __tablename__='service_interests'
+    id=Column(Integer,primary_key=True)
+    merchant_id=Column(Integer,ForeignKey('merchants.id'),nullable=False)
+    service=Column(String,nullable=False)
+    __table_args__=(UniqueConstraint('merchant_id','service'),)

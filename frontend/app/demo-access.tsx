@@ -188,6 +188,13 @@ export function DemoLogin({kind}: {kind: string}) {
             </button>
           </div>
 
+          {kind === "merchant" && <div className="demoaccount">
+            <div><span className="tag amber">SECOND MERCHANT</span><strong>merchant2@restock.demo</strong><span className="small muted">Password: Restock@123</span></div>
+            <button type="button" className="button secondary smallbtn" onClick={() => {
+              setEmail("merchant2@restock.demo"); setPassword("Restock@123"); setError("");
+            }}>Fill credentials</button>
+          </div>}
+
           <nav className="portalnav" aria-label="Login portals">
             <span className="small muted">Other portals</span>
             <div className="portallinks">

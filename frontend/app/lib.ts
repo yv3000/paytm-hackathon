@@ -1,5 +1,5 @@
 export type Data = Record<string, any>;
-export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+export const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8001";
 
 export async function api(path: string, body?: unknown, key?: string): Promise<any> {
   let response: Response;

@@ -69,6 +69,7 @@ def seed_accounts(db):
     m=MERCHANT_META[1]; d=DISTRIBUTOR_META[1]
     rows=[
         ('merchant@restock.demo','merchant',m[0],f'{m[3]} · {m[4]}',1,None),
+        ('merchant2@restock.demo','merchant',MERCHANT_META[2][0],f'{MERCHANT_META[2][3]} · {MERCHANT_META[2][4]}',2,None),
         ('distributor@restock.demo','distributor',d[0],'Distributor operations',None,1),
         ('lender@restock.demo','lender','Arjun Mehta','Lending partner operations',None,None),
     ]

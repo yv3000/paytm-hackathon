@@ -35,6 +35,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import InvoiceEditor from "./invoice-editor";
+import MerchantGrowth from "./merchant-growth";
 import NemotronReview from "./nemotron-review";
 import { useAuth } from "./demo-access";
 import {
@@ -90,6 +91,8 @@ const NAV_ITEMS: Record<Role, { name: string; icon: IconType }[]> = {
     { name: "Financing requests", icon: ClipboardList },
     { name: "Active restock", icon: Receipt },
     { name: "Restock insights", icon: TrendingUp },
+    { name: "Business services", icon: Activity },
+    { name: "Peer lending", icon: IndianRupee },
   ],
   Distributor: [
     { name: "Dashboard", icon: LayoutDashboard },
@@ -99,6 +102,7 @@ const NAV_ITEMS: Record<Role, { name: string; icon: IconType }[]> = {
   ],
   "Lending partner": [
     { name: "Portfolio", icon: Landmark },
+    { name: "Peer lending", icon: IndianRupee },
     { name: "Approval queue", icon: ClipboardList },
     { name: "Activity", icon: Activity },
     { name: "Assessments", icon: FileSearch },
@@ -222,7 +226,7 @@ export default function Home() {
   useEffect(() => {
     try {
       const savedScreen = localStorage.getItem("restock.screen");
-      const savedMerchant = Number(localStorage.getItem("restock.merchant") || account.merchant_id || 1);
+      const savedMerchant = Number(account.merchant_id || 1);
       const savedDistributor = Number(localStorage.getItem("restock.distributor") || account.distributor_id || 1);
       const valid = NAV_ITEMS[role].some((n) => n.name === savedScreen);
       setScreen(valid && savedScreen ? savedScreen : ROLE_DEFAULT[role]);
@@ -915,6 +919,7 @@ export default function Home() {
   }, [role, merchant, currentDistributor, distDash, account]);
 
   const pageTitle = (() => {
+    if (screen === "Business services" || screen === "Peer lending") return screen;
     if (role === "Merchant") {
       if (screen === "Overview") return "A good day to grow your business.";
       if (screen === "Invoice intelligence") return "Invoice intelligence";
@@ -938,6 +943,8 @@ export default function Home() {
   })();
 
   const pageSubtitle = (() => {
+    if (screen === "Business services") return "Explore services suggested from your settlement history.";
+    if (screen === "Peer lending") return "Review simulated merchant-to-merchant offers and approvals.";
     if (role === "Merchant") {
       if (screen === "Overview") {
         return merchant
@@ -1160,6 +1167,7 @@ export default function Home() {
             </div>
           )}
 
+          {((role === "Merchant" && ["Business services","Peer lending"].includes(screen)) || (role === "Lending partner" && screen === "Peer lending")) && <MerchantGrowth screen={screen} />}
           {role === "Merchant" && screen === "Overview" && (
             <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
               {merchantLoading && !merchant ? (
