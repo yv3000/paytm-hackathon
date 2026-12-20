@@ -1,0 +1,29 @@
+name: Render API health check
+on:
+  schedule:
+    - cron: '7,17,27,37,47,57 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: render-health
+  cancel-in-progress: false
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Wake API and verify health
+        run: |
+          curl --fail --silent --show-error --location \
+            --connect-timeout 15 --max-time 90 \
+            --retry 2 --retry-delay 10 --retry-all-errors \
+            https://paytm-restock-api.onrender.com/health -o /tmp/health.json
+          python3 - <<'PY'
+          import json
+          with open('/tmp/health.json') as stream:
+              result = json.load(stream)
+          if result.get('status') != 'ok':
+              raise SystemExit('API returned an unhealthy response')
+          print('Render API is healthy')
+          PY
