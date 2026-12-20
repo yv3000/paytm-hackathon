@@ -107,6 +107,14 @@ async def analyze(file:UploadFile=File(...),merchant_id:int=Form(1),db=Depends(g
     if len(content)>5*1024*1024:fail('FILE_TOO_LARGE','Maximum upload size is 5 MB',413)
     mime='application/pdf' if content.startswith(b'%PDF-') else 'image/png' if content.startswith(b'\x89PNG\r\n\x1a\n') else 'image/jpeg' if content.startswith(b'\xff\xd8\xff') else None
     if not mime:fail('INVALID_FILE','Upload a PDF, PNG or JPEG',415)
+    import json
+    from pathlib import Path
+    digest=hashlib.sha256(content).hexdigest()
+    sample=json.loads(Path(__file__).with_name('demo_pack.json').read_text()).get(digest)
+    if sample:
+        if merchant_id!=1: fail('MERCHANT_MISMATCH','Select Shree Medical & General Store for this demo invoice.')
+        row=save_invoice(db,InvoiceData.model_validate(sample).model_dump(mode='json'),merchant_id,'sample_preextracted',digest)
+        return {'invoice':invoice_json(row),'source':'sample_preextracted','status':'review','data':sample,'ai_available':False,'reason':'Demo PDF matched. Review the pre-extracted fields.'}
     result=await invoice_ai.extract(content,mime)
     if 'data' in result:
         row=save_invoice(db,result['data'],merchant_id,'live_ai',hashlib.sha256(content).hexdigest());row.status='review' if result['status']=='review' else 'uploaded'
@@ -298,21 +306,6 @@ async def demo_actor_context(request,call_next):
     token=request_actor.set(actor)
     try:return await call_next(request)
     finally:request_actor.reset(token)
-
-@app.post('/api/invoices/{id}/nemotron-review')
-async def nemotron_review(id:int,account=Depends(require_account),db=Depends(get_db)):
-    from app.services.nemotron import review
-    invoice=get(db,Invoice,id)
-    if account.role=='merchant' and invoice.merchant_id!=account.merchant_id:fail('FORBIDDEN','Invoice belongs to another merchant.',403)
-    if account.role=='distributor' and invoice.distributor_id!=account.distributor_id:fail('FORBIDDEN','Invoice belongs to another distributor.',403)
-    assessment=assess(db,invoice,persist=False)
-    state={'task':'Advise human reviewer of a synthetic restock invoice. No permission to approve loans or disburse funds.',
-        'invoice_total_paise':invoice.data['grand_total_paise'],'confidence':invoice.data['confidence'],
-        'uncertainty_notes':invoice.data.get('uncertainty_notes',[]),'deterministic_decision':assessment['decision'],
-        'reasons':assessment['reasons'],'warnings':assessment.get('warnings',[])}
-    result=await review(state)
-    append(db,'ai.reviewed',{'invoice_id':id,'provider':'NVIDIA','status':result['status'],'advisory_only':True})
-    return {**result,'invoice_id':id,'deterministic_decision':assessment['decision']}
 
 from app.services import growth, transactions
 from pydantic import BaseModel, Field

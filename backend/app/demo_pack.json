@@ -1,0 +1,362 @@
+{
+  "970010e163e143d61a7fc748841ff4b568de0af14e61a0bdc8ae40fbbe8f821e": {
+    "invoice_number": "MP-2026-9801",
+    "invoice_date": "2026-12-13",
+    "due_date": "2027-01-12",
+    "distributor_name": "Metro Pharma Distributors",
+    "distributor_gstin": "27ABCDE1234F1Z5",
+    "merchant_name": "Shree Medical & General Store",
+    "merchant_gstin": "27SHREE1234F1Z5",
+    "line_items": [
+      {
+        "name": "ORS sachets",
+        "qty": 30,
+        "unit_price_paise": 2200,
+        "amount_paise": 66000,
+        "tax_pct": 12,
+        "tax_paise": 7920
+      },
+      {
+        "name": "Vitamin tablets",
+        "qty": 36,
+        "unit_price_paise": 6500,
+        "amount_paise": 234000,
+        "tax_pct": 12,
+        "tax_paise": 28080
+      },
+      {
+        "name": "Cough syrup",
+        "qty": 42,
+        "unit_price_paise": 9500,
+        "amount_paise": 399000,
+        "tax_pct": 12,
+        "tax_paise": 47880
+      },
+      {
+        "name": "Paracetamol 500 mg",
+        "qty": 48,
+        "unit_price_paise": 1800,
+        "amount_paise": 86400,
+        "tax_pct": 12,
+        "tax_paise": 10368
+      }
+    ],
+    "subtotal_paise": 785400,
+    "tax_paise": 94248,
+    "grand_total_paise": 879648,
+    "confidence": {
+      "invoice_number": 1,
+      "invoice_date": 1,
+      "due_date": 1,
+      "distributor_name": 1,
+      "distributor_gstin": 1,
+      "merchant_name": 1,
+      "merchant_gstin": 1,
+      "line_items": 1,
+      "subtotal": 1,
+      "tax": 1,
+      "grand_total": 1
+    },
+    "uncertainty_notes": []
+  },
+  "2f08efe82843b0674ac6e6189ceb9d36ad9146ae22e594ad6673ebd582f42359": {
+    "invoice_number": "MP-2026-9802",
+    "invoice_date": "2026-12-14",
+    "due_date": "2027-01-13",
+    "distributor_name": "Metro Pharma Distributors",
+    "distributor_gstin": "27ABCDE1234F1Z5",
+    "merchant_name": "Shree Medical & General Store",
+    "merchant_gstin": "27SHREE1234F1Z5",
+    "line_items": [
+      {
+        "name": "ORS sachets",
+        "qty": 40,
+        "unit_price_paise": 2200,
+        "amount_paise": 88000,
+        "tax_pct": 12,
+        "tax_paise": 10560
+      },
+      {
+        "name": "Vitamin tablets",
+        "qty": 48,
+        "unit_price_paise": 6500,
+        "amount_paise": 312000,
+        "tax_pct": 12,
+        "tax_paise": 37440
+      },
+      {
+        "name": "Cough syrup",
+        "qty": 56,
+        "unit_price_paise": 9500,
+        "amount_paise": 532000,
+        "tax_pct": 12,
+        "tax_paise": 63840
+      },
+      {
+        "name": "Paracetamol 500 mg",
+        "qty": 64,
+        "unit_price_paise": 1800,
+        "amount_paise": 115200,
+        "tax_pct": 12,
+        "tax_paise": 13824
+      }
+    ],
+    "subtotal_paise": 1047200,
+    "tax_paise": 125664,
+    "grand_total_paise": 1172864,
+    "confidence": {
+      "invoice_number": 1,
+      "invoice_date": 1,
+      "due_date": 1,
+      "distributor_name": 1,
+      "distributor_gstin": 1,
+      "merchant_name": 1,
+      "merchant_gstin": 1,
+      "line_items": 1,
+      "subtotal": 1,
+      "tax": 1,
+      "grand_total": 1
+    },
+    "uncertainty_notes": []
+  },
+  "7901621eaaef13c7615b2beb48ec224e9d820c8beb6b55c95757703fba835802": {
+    "invoice_number": "MP-2026-9803",
+    "invoice_date": "2026-12-15",
+    "due_date": "2027-01-14",
+    "distributor_name": "Metro Pharma Distributors",
+    "distributor_gstin": "27ABCDE1234F1Z5",
+    "merchant_name": "Shree Medical & General Store",
+    "merchant_gstin": "27SHREE1234F1Z5",
+    "line_items": [
+      {
+        "name": "ORS sachets",
+        "qty": 50,
+        "unit_price_paise": 2200,
+        "amount_paise": 110000,
+        "tax_pct": 12,
+        "tax_paise": 13200
+      },
+      {
+        "name": "Vitamin tablets",
+        "qty": 60,
+        "unit_price_paise": 6500,
+        "amount_paise": 390000,
+        "tax_pct": 12,
+        "tax_paise": 46800
+      },
+      {
+        "name": "Cough syrup",
+        "qty": 70,
+        "unit_price_paise": 9500,
+        "amount_paise": 665000,
+        "tax_pct": 12,
+        "tax_paise": 79800
+      },
+      {
+        "name": "Paracetamol 500 mg",
+        "qty": 80,
+        "unit_price_paise": 1800,
+        "amount_paise": 144000,
+        "tax_pct": 12,
+        "tax_paise": 17280
+      }
+    ],
+    "subtotal_paise": 1309000,
+    "tax_paise": 157080,
+    "grand_total_paise": 1466080,
+    "confidence": {
+      "invoice_number": 1,
+      "invoice_date": 1,
+      "due_date": 1,
+      "distributor_name": 1,
+      "distributor_gstin": 1,
+      "merchant_name": 1,
+      "merchant_gstin": 1,
+      "line_items": 1,
+      "subtotal": 1,
+      "tax": 1,
+      "grand_total": 1
+    },
+    "uncertainty_notes": []
+  },
+  "51af45eec1410bc5dbbd3c68dd24b2f2e2851da0869ce19023fb1e9db8cc427f": {
+    "invoice_number": "MP-2026-9804",
+    "invoice_date": "2026-12-16",
+    "due_date": "2027-01-15",
+    "distributor_name": "Metro Pharma Distributors",
+    "distributor_gstin": "27ABCDE1234F1Z5",
+    "merchant_name": "Shree Medical & General Store",
+    "merchant_gstin": "27SHREE1234F1Z5",
+    "line_items": [
+      {
+        "name": "ORS sachets",
+        "qty": 60,
+        "unit_price_paise": 2200,
+        "amount_paise": 132000,
+        "tax_pct": 12,
+        "tax_paise": 15840
+      },
+      {
+        "name": "Vitamin tablets",
+        "qty": 72,
+        "unit_price_paise": 6500,
+        "amount_paise": 468000,
+        "tax_pct": 12,
+        "tax_paise": 56160
+      },
+      {
+        "name": "Cough syrup",
+        "qty": 84,
+        "unit_price_paise": 9500,
+        "amount_paise": 798000,
+        "tax_pct": 12,
+        "tax_paise": 95760
+      },
+      {
+        "name": "Paracetamol 500 mg",
+        "qty": 96,
+        "unit_price_paise": 1800,
+        "amount_paise": 172800,
+        "tax_pct": 12,
+        "tax_paise": 20736
+      }
+    ],
+    "subtotal_paise": 1570800,
+    "tax_paise": 188496,
+    "grand_total_paise": 1759296,
+    "confidence": {
+      "invoice_number": 1,
+      "invoice_date": 1,
+      "due_date": 1,
+      "distributor_name": 1,
+      "distributor_gstin": 1,
+      "merchant_name": 1,
+      "merchant_gstin": 1,
+      "line_items": 1,
+      "subtotal": 1,
+      "tax": 1,
+      "grand_total": 1
+    },
+    "uncertainty_notes": []
+  },
+  "579c8aa5ca6425382aa713f3e611d4ea08a0d7fe7f880733872b7e3edf6155e7": {
+    "invoice_number": "MP-2026-9805",
+    "invoice_date": "2026-12-17",
+    "due_date": "2027-01-16",
+    "distributor_name": "Metro Pharma Distributors",
+    "distributor_gstin": "27ABCDE1234F1Z5",
+    "merchant_name": "Shree Medical & General Store",
+    "merchant_gstin": "27SHREE1234F1Z5",
+    "line_items": [
+      {
+        "name": "ORS sachets",
+        "qty": 70,
+        "unit_price_paise": 2200,
+        "amount_paise": 154000,
+        "tax_pct": 12,
+        "tax_paise": 18480
+      },
+      {
+        "name": "Vitamin tablets",
+        "qty": 84,
+        "unit_price_paise": 6500,
+        "amount_paise": 546000,
+        "tax_pct": 12,
+        "tax_paise": 65520
+      },
+      {
+        "name": "Cough syrup",
+        "qty": 98,
+        "unit_price_paise": 9500,
+        "amount_paise": 931000,
+        "tax_pct": 12,
+        "tax_paise": 111720
+      },
+      {
+        "name": "Paracetamol 500 mg",
+        "qty": 112,
+        "unit_price_paise": 1800,
+        "amount_paise": 201600,
+        "tax_pct": 12,
+        "tax_paise": 24192
+      }
+    ],
+    "subtotal_paise": 1832600,
+    "tax_paise": 219912,
+    "grand_total_paise": 2052512,
+    "confidence": {
+      "invoice_number": 1,
+      "invoice_date": 1,
+      "due_date": 1,
+      "distributor_name": 1,
+      "distributor_gstin": 1,
+      "merchant_name": 1,
+      "merchant_gstin": 1,
+      "line_items": 1,
+      "subtotal": 1,
+      "tax": 1,
+      "grand_total": 1
+    },
+    "uncertainty_notes": []
+  },
+  "385760bc31f9bcb2f67d199fc4cd1a70ef7891da654e1ebc20d8e708b4160474": {
+    "invoice_number": "MP-2026-9806",
+    "invoice_date": "2026-12-18",
+    "due_date": "2027-01-17",
+    "distributor_name": "Metro Pharma Distributors",
+    "distributor_gstin": "27ABCDE1234F1Z5",
+    "merchant_name": "Shree Medical & General Store",
+    "merchant_gstin": "27SHREE1234F1Z5",
+    "line_items": [
+      {
+        "name": "ORS sachets",
+        "qty": 80,
+        "unit_price_paise": 2200,
+        "amount_paise": 176000,
+        "tax_pct": 12,
+        "tax_paise": 21120
+      },
+      {
+        "name": "Vitamin tablets",
+        "qty": 96,
+        "unit_price_paise": 6500,
+        "amount_paise": 624000,
+        "tax_pct": 12,
+        "tax_paise": 74880
+      },
+      {
+        "name": "Cough syrup",
+        "qty": 112,
+        "unit_price_paise": 9500,
+        "amount_paise": 1064000,
+        "tax_pct": 12,
+        "tax_paise": 127680
+      },
+      {
+        "name": "Paracetamol 500 mg",
+        "qty": 128,
+        "unit_price_paise": 1800,
+        "amount_paise": 230400,
+        "tax_pct": 12,
+        "tax_paise": 27648
+      }
+    ],
+    "subtotal_paise": 2094400,
+    "tax_paise": 251328,
+    "grand_total_paise": 2345728,
+    "confidence": {
+      "invoice_number": 1,
+      "invoice_date": 1,
+      "due_date": 1,
+      "distributor_name": 1,
+      "distributor_gstin": 1,
+      "merchant_name": 1,
+      "merchant_gstin": 1,
+      "line_items": 1,
+      "subtotal": 1,
+      "tax": 1,
+      "grand_total": 1
+    },
+    "uncertainty_notes": []
+  }
+}

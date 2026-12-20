@@ -37,7 +37,6 @@ import { motion } from "framer-motion";
 import InvoiceEditor from "./invoice-editor";
 import MerchantGrowth from "./merchant-growth";
 import InventoryPlanner from "./inventory-planner";
-import NemotronReview from "./nemotron-review";
 import { useAuth } from "./demo-access";
 import {
   API,
@@ -608,7 +607,7 @@ export default function Home() {
         const a = await evaluateInvoice(r.invoice);
         setUploadFile(null);
         setScreen("Invoice intelligence");
-        if (!r.ai_available) {
+        if (r.source==="sample_preextracted") { setAiDown(false); setMessage("Demo PDF matched · Pre-extracted fields. Review the eligibility checks below."); } else if (!r.ai_available) {
           setAiDown(true);
           setMessage(r.reason || "Live AI extraction is unavailable right now. Review the fields manually.");
         } else if (a.decision === "eligible") {
@@ -1599,7 +1598,6 @@ export default function Home() {
                           >
                             <Info size={14} /> Explain validation findings
                           </button>
-                          <NemotronReview key={invoice.id} invoiceId={invoice.id}/>
                           {fraudText && (
                             <div className="explainbox space-sm">
                               {fraudText.text}
@@ -3101,7 +3099,6 @@ export default function Home() {
                                     <div><span>Daily installment</span><strong>{money(a.daily_paise)}</strong></div>
                                   </div>
                                   {a.note && <p className="small muted space-sm">Merchant note: {a.note}</p>}
-                                  <NemotronReview invoiceId={a.invoice_id}/>
                                   {a.status === "pending_lender" ? (
                                     <div className="decisionbox space">
                                       <label className="formfield">
