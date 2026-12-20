@@ -60,3 +60,16 @@ test('peer offer reaches borrower and lender and completes repayment',async({bro
     await expect(source.locator('.tag').filter({hasText:/^repaid$/}).first()).toBeVisible();
   }finally{await source.close();await borrower.close();await lender.close();}
 });
+
+test('switching growth tabs preserves the correct screen data',async({page})=>{
+  const errors:string[]=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await login(page,'merchant');
+  for(let i=0;i<3;i++){
+    await page.getByRole('button',{name:'Business services',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Your saved plans'})).toBeVisible();
+    await page.getByRole('button',{name:'Peer lending',exact:true}).click();
+    await expect(page.getByRole('heading',{name:'Create a peer offer'})).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
