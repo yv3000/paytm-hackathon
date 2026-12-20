@@ -52,6 +52,7 @@ test('peer offer reaches borrower and lender and completes repayment',async({bro
     await login(lender,'lender','lender');
     await lender.getByRole('button',{name:'Peer lending',exact:true}).click();
     await lender.getByRole('button',{name:'Approve demo funding'}).first().click();
+    await expect(lender.locator('.tag').filter({hasText:/^funded$/}).first()).toBeVisible();
     await borrower.getByRole('button',{name:'Refresh',exact:true}).click();
     await borrower.getByRole('button',{name:/Repay .* in demo/}).first().click();
     await expect(borrower.locator('.tag').filter({hasText:/^repaid$/}).first()).toBeVisible();

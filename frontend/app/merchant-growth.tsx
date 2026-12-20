@@ -19,6 +19,10 @@ export default function MerchantGrowth({screen}:{screen:string}) {
     setData(result);
   },[services]);
   useEffect(()=>{setData(null);setError("");setNotice("");setFilter("all");load().catch(e=>setError(e.message));},[load,screen]);
+  useEffect(()=>{
+    const timer=window.setInterval(()=>{if(!working.current)load().catch(()=>{});},8000);
+    return ()=>window.clearInterval(timer);
+  },[load]);
   async function act(path:string,body:Data) {
     if(working.current)return;
     working.current=true;setBusy(true);setError("");setNotice("");
@@ -40,7 +44,7 @@ export default function MerchantGrowth({screen}:{screen:string}) {
       <div><span className="tag">{services?"BUSINESS GROWTH":"MERCHANT NETWORK"}</span><h2>{services?"Put your next rupee to work.":"Connect surplus with a restock need."}</h2><p>{services?"Discover useful services and plan savings around your business commitments.":"Clear annual rates, borrower consent and a shared lending partner review."}</p></div>
       {services?<TrendingUp size={46}/>:<Landmark size={46}/>}
     </div>
-    <div className="sectionhead"><p className="small muted">Demo workspace · Money movement and investment plans are simulated.</p><button className="button secondary" disabled={busy} onClick={()=>{setError("");load().catch(e=>setError(e.message));}}><RefreshCw size={15}/> Refresh</button></div>
+    <div className="sectionhead"><p className="small muted">Demo workspace · Simulated money and investment plans · Updates every 8 seconds</p><button className="button secondary" disabled={busy} onClick={()=>{setError("");load().catch(e=>setError(e.message));}}><RefreshCw size={15}/> Refresh</button></div>
     {error&&<div className="notice error" role="alert">{error}</div>}
     {notice&&<div className="notice" role="status">{notice}</div>}
     {!data&&!error&&<p>Loading your workspace…</p>}
