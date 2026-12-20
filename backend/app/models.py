@@ -85,3 +85,31 @@ class ServiceInterest(Base):
     merchant_id=Column(Integer,ForeignKey('merchants.id'),nullable=False)
     service=Column(String,nullable=False)
     __table_args__=(UniqueConstraint('merchant_id','service'),)
+
+class GrowthBudget(Base):
+    __tablename__='growth_budgets'
+    merchant_id=Column(Integer,ForeignKey('merchants.id'),primary_key=True)
+    cash_paise=Column(Integer,nullable=False)
+    reserve_paise=Column(Integer,nullable=False)
+
+class SavingsPlan(Base):
+    __tablename__='savings_plans'
+    id=Column(Integer,primary_key=True)
+    merchant_id=Column(Integer,ForeignKey('merchants.id'),nullable=False)
+    kind=Column(String,nullable=False)
+    amount_paise=Column(Integer,nullable=False)
+    months=Column(Integer,nullable=False)
+    status=Column(String,nullable=False,default='planned')
+
+class InventoryProduct(Base):
+    __tablename__='inventory_products'
+    id=Column(Integer,primary_key=True)
+    merchant_id=Column(Integer,ForeignKey('merchants.id'),nullable=False)
+    sku=Column(String,nullable=False)
+    name=Column(String,nullable=False)
+    stock=Column(Integer,nullable=False)
+    unit_cost_paise=Column(Integer,nullable=False)
+    lead_days=Column(Integer,nullable=False)
+    daily_sales=Column(JSON,nullable=False)
+    ordered_units=Column(Integer,nullable=False,default=0)
+    __table_args__=(UniqueConstraint('merchant_id','sku'),)

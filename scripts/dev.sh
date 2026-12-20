@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 ROOT_DIR="$PWD"
 RESTOCK_API_PORT="${RESTOCK_API_PORT:-8001}"
 RESTOCK_WEB_PORT="${RESTOCK_WEB_PORT:-3000}"
+export CORS_ORIGINS="${CORS_ORIGINS:+$CORS_ORIGINS,}http://localhost:$RESTOCK_WEB_PORT,http://127.0.0.1:$RESTOCK_WEB_PORT"
 export NEXT_PUBLIC_API_URL="${NEXT_PUBLIC_API_URL:-http://localhost:$RESTOCK_API_PORT}"
 "$ROOT_DIR/.venv/bin/python" - "$RESTOCK_API_PORT" "$RESTOCK_WEB_PORT" <<'PY'
 import socket,sys

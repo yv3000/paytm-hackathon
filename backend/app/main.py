@@ -352,8 +352,12 @@ def peer_dashboard(account=Depends(require_role('merchant','lender')),db=Depends
             'capacity':growth.capacity(db,mid) if mid else None,'simulated':True}
 
 @app.post('/api/peer/offers')
-def peer_offer(body:PeerOfferRequest,account=Depends(require_role('merchant')),db=Depends(get_db)):
+def peer_offer(body:PeerOfferRequest,idempotency_key:Annotated[str|None,Header()]=None,account=Depends(require_role('merchant')),db=Depends(get_db)):
     transactions.begin(db)
+    payload={'actor':account.id,'action':'peer_offer',**body.model_dump()}
+    if idempotency_key:
+        cached=transactions.replay(db,idempotency_key,payload)
+        if cached is not None:return cached
     if body.borrower_id not in (1,2) or body.borrower_id==account.merchant_id:
         fail('INVALID_BORROWER','Choose another demo merchant.')
     if body.principal_paise>growth.capacity(db,account.merchant_id)['available_paise']:
@@ -364,7 +368,9 @@ def peer_offer(body:PeerOfferRequest,account=Depends(require_role('merchant')),d
     db.add(l); db.flush()
     from app.services.audit import append
     append(db,'peer_offer_created',{'id':l.id},account.email)
-    return growth.peer_json(db,l)
+    result=growth.peer_json(db,l)
+    if idempotency_key:transactions.record(db,idempotency_key,payload,result)
+    return result
 
 @app.post('/api/peer/{id}/decision')
 def peer_decision(id:int,body:PeerDecision,account=Depends(require_role('merchant','lender')),db=Depends(get_db)):
@@ -378,7 +384,116 @@ def peer_decision(id:int,body:PeerDecision,account=Depends(require_role('merchan
     elif account.role=='lender':
         transition={('pending_review','approve'):'funded',('pending_review','decline'):'declined'}.get((l.status,body.action))
     if not transition: fail('INVALID_TRANSITION','This action is unavailable for your account or the current status.',403)
+    if transition in ('funded','repaid'):
+        source=get(db,GrowthBudget,l.source_id)
+        borrower=get(db,GrowthBudget,l.borrower_id)
+        if transition=='funded':
+            if source.cash_paise<l.principal_paise:fail('INSUFFICIENT_CASH','Source demo cash is insufficient.')
+            source.cash_paise-=l.principal_paise;borrower.cash_paise+=l.principal_paise
+        else:
+            total=l.principal_paise+growth.peer_json(db,l)['interest_paise']
+            if total>growth.capacity(db,l.borrower_id)['available_paise']:
+                fail('INSUFFICIENT_CASH','Repayment exceeds uncommitted demo cash after the business reserve.')
+            borrower.cash_paise-=total;source.cash_paise+=total
     l.status=transition
     from app.services.audit import append
     append(db,'peer_status_changed',{'id':l.id,'status':l.status},account.email)
     return growth.peer_json(db,l)
+
+class BudgetRequest(BaseModel):
+    cash_paise: int = Field(ge=0,le=100000000,strict=True)
+    reserve_paise: int = Field(ge=0,le=100000000,strict=True)
+
+class SavingsRequest(BaseModel):
+    kind: str
+    amount_paise: int = Field(gt=0,le=100000000,strict=True)
+    months: int = Field(ge=1,le=120,strict=True)
+
+class InventoryUpdate(BaseModel):
+    stock: int = Field(ge=0,le=100000,strict=True)
+    lead_days: int = Field(ge=1,le=60,strict=True)
+    daily_sales: list[int] = Field(min_length=7,max_length=30)
+
+class InventoryOrder(BaseModel):
+    units: int = Field(ge=0,le=100000,strict=True)
+
+@app.post('/api/growth/budget')
+def growth_budget(body:BudgetRequest,account=Depends(require_role('merchant')),db=Depends(get_db)):
+    transactions.begin(db)
+    c=growth.capacity(db,account.merchant_id)
+    locked=c['committed_paise']+c['savings_paise']+c['restock_paise']
+    if body.cash_paise<body.reserve_paise+locked:
+        fail('BUDGET_COMMITTED','Keep enough cash for your reserve and existing commitments.')
+    row=db.get(GrowthBudget,account.merchant_id)
+    if not row:
+        row=GrowthBudget(merchant_id=account.merchant_id);db.add(row)
+    row.cash_paise=body.cash_paise;row.reserve_paise=body.reserve_paise
+    append(db,'growth.budget_updated',{'merchant_id':account.merchant_id},account.email)
+    return {'status':'saved'}
+
+@app.post('/api/growth/plans')
+def growth_plan(body:SavingsRequest,idempotency_key:Annotated[str|None,Header()]=None,account=Depends(require_role('merchant')),db=Depends(get_db)):
+    transactions.begin(db)
+    payload={'actor':account.id,'action':'savings_plan',**body.model_dump()}
+    if idempotency_key:
+        cached=transactions.replay(db,idempotency_key,payload)
+        if cached is not None:return cached
+    if body.kind not in ('gold','sip'):fail('INVALID_PLAN','Choose gold or SIP.')
+    if body.amount_paise>growth.capacity(db,account.merchant_id)['available_paise']:
+        fail('INSUFFICIENT_SURPLUS','Keep this plan within your available demo budget.')
+    p=SavingsPlan(merchant_id=account.merchant_id,kind=body.kind,amount_paise=body.amount_paise,months=body.months if body.kind=='sip' else 1,status='planned')
+    db.add(p);db.flush()
+    append(db,'growth.plan_created',{'id':p.id,'kind':p.kind,'amount_paise':p.amount_paise},account.email)
+    result={'id':p.id,'status':'planned'}
+    if idempotency_key:transactions.record(db,idempotency_key,payload,result)
+    return result
+
+@app.post('/api/growth/plans/{id}/cancel')
+def cancel_growth_plan(id:int,account=Depends(require_role('merchant')),db=Depends(get_db)):
+    transactions.begin(db)
+    p=get(db,SavingsPlan,id)
+    if p.merchant_id!=account.merchant_id:fail('FORBIDDEN','This plan belongs to another merchant.',403)
+    p.status='cancelled'
+    append(db,'growth.plan_cancelled',{'id':p.id},account.email)
+    return {'status':p.status}
+
+@app.get('/api/inventory')
+def inventory_dashboard(account=Depends(require_role('merchant')),db=Depends(get_db)):
+    return {**growth.inventory(db,account.merchant_id),'capacity':growth.capacity(db,account.merchant_id)}
+
+def owned_product(db,id,account):
+    p=get(db,InventoryProduct,id)
+    if p.merchant_id!=account.merchant_id:fail('FORBIDDEN','Product belongs to another merchant.',403)
+    return p
+
+@app.post('/api/inventory/{id}')
+def update_inventory(id:int,body:InventoryUpdate,account=Depends(require_role('merchant')),db=Depends(get_db)):
+    transactions.begin(db)
+    p=owned_product(db,id,account)
+    if any(type(x)!=int or x<0 or x>100000 for x in body.daily_sales):fail('INVALID_SALES','Daily sales must be non-negative whole units.')
+    p.stock=body.stock;p.lead_days=body.lead_days;p.daily_sales=body.daily_sales
+    append(db,'inventory.updated',{'product_id':p.id},account.email)
+    return {'status':'saved'}
+
+@app.post('/api/inventory/{id}/plan')
+def plan_inventory(id:int,body:InventoryOrder,account=Depends(require_role('merchant')),db=Depends(get_db)):
+    transactions.begin(db)
+    p=owned_product(db,id,account)
+    extra=(body.units-p.ordered_units)*p.unit_cost_paise
+    if extra>growth.capacity(db,account.merchant_id)['available_paise']:
+        fail('INSUFFICIENT_SURPLUS','Restock plan exceeds the available demo budget.')
+    p.ordered_units=body.units
+    append(db,'inventory.planned',{'product_id':p.id,'units':body.units},account.email)
+    return {'status':'planned'}
+
+@app.post('/api/inventory/{id}/receive')
+def receive_inventory(id:int,account=Depends(require_role('merchant')),db=Depends(get_db)):
+    transactions.begin(db)
+    p=owned_product(db,id,account)
+    if not p.ordered_units:fail('NO_ORDER','There is no planned stock to receive.')
+    budget=get(db,GrowthBudget,account.merchant_id)
+    cost=p.ordered_units*p.unit_cost_paise
+    if cost>budget.cash_paise:fail('INSUFFICIENT_CASH','Update your demo cash budget before receiving stock.')
+    budget.cash_paise-=cost;p.stock+=p.ordered_units;p.ordered_units=0
+    append(db,'inventory.received',{'product_id':p.id,'cost_paise':cost},account.email)
+    return {'status':'received'}

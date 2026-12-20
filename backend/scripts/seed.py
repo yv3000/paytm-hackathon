@@ -11,6 +11,7 @@ from app.services.money import quote,tax_amount
 from app.services.repayment import collect
 from app.services.profiles import MERCHANT_META,DISTRIBUTOR_META
 from app.services.auth import seed_accounts
+from app.services.growth import seed_growth
 
 SEED_VERSION=3
 
@@ -86,6 +87,7 @@ def seed():
         current=bool(version and (version.payload or {}).get('version')==SEED_VERSION)
         if db.query(Merchant).count() and current:
             seed_accounts(db)
+            seed_growth(db)
             return summary(db)
         if db.query(Merchant).count(): _clear_business(db)
         rng=random.Random(42)
@@ -176,6 +178,7 @@ def seed():
             if not skip_assessment:
                 assess(db,invoice,30)
         seed_accounts(db)
+        seed_growth(db)
         append(db,'seed.version',{'version':SEED_VERSION,'merchants':20,'distributors':5})
         db.flush();return summary(db)
 

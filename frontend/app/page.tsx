@@ -36,6 +36,7 @@ import {
 import { motion } from "framer-motion";
 import InvoiceEditor from "./invoice-editor";
 import MerchantGrowth from "./merchant-growth";
+import InventoryPlanner from "./inventory-planner";
 import NemotronReview from "./nemotron-review";
 import { useAuth } from "./demo-access";
 import {
@@ -192,8 +193,6 @@ export default function Home() {
   const [explanation, setExplanation] = useState<Data | null>(null);
   const [voiceNote, setVoiceNote] = useState("");
   const [fraudText, setFraudText] = useState<Data | null>(null);
-  const [insights, setInsights] = useState<Record<number, Data>>({});
-  const [insightLoading, setInsightLoading] = useState(false);
 
   const [applications, setApplications] = useState<Data[]>([]);
   const [applicationsLoading, setApplicationsLoading] = useState(false);
@@ -415,27 +414,6 @@ export default function Home() {
     };
   }, [role, screen, offer, amount, tenure, invoice, merchantId]);
 
-  const fetchInsight = useCallback(
-    async (id: number, force = false) => {
-      setInsightLoading(true);
-      try {
-        if (!force && insights[id]) return;
-        const r = await api(`/merchants/${id}/restock-insight`);
-        setInsights((prev) => ({ ...prev, [id]: r }));
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Could not prepare the restock insight.");
-      } finally {
-        setInsightLoading(false);
-      }
-    },
-    [insights],
-  );
-
-  useEffect(() => {
-    if (role !== "Merchant" || screen !== "Restock insights") return;
-    if (!insights[merchantId]) fetchInsight(merchantId);
-  }, [role, screen, merchantId, insights, fetchInsight]);
-
   const run = async (fn: () => Promise<void>, label = "") => {
     setBusy(true);
     setLoadingLabel(label);
@@ -464,7 +442,6 @@ export default function Home() {
       setAssessment(null);
       setOffer(null);
       setLoan(null);
-      setInsights({});
       setQuotation(null);
       setConsent(false);
       setManual(false);
@@ -891,7 +868,6 @@ export default function Home() {
       ?.filter((l: Data) => l.status !== "completed")
       .reduce((s: number, l: Data) => s + l.outstanding_paise, 0) || 0;
   const currentDistributor = distributors.find((d) => d.id === distributorId);
-  const insight = insights[merchantId];
   const currentApplication = offer ? applications.find((a) => a.offer_id === offer.id) || null : null;
   const pendingApplications = applications.filter((a) => a.status === "pending_lender");
   const applicationCounts = applications.reduce((acc: Record<string, number>, a: Data) => {
@@ -955,7 +931,7 @@ export default function Home() {
       if (screen === "Credit offer") return "Clear costs, a fixed repayment schedule and your explicit consent before anything moves.";
       if (screen === "Financing requests") return "Follow each request from lender review to an approved restock.";
       if (screen === "Active restock") return "Simulated distributor payment and daily collections from your settlements.";
-      return "A cautious demand view to help plan your next order.";
+      return "Track product sales, plan quantities and update stock as deliveries arrive.";
     }
     if (role === "Distributor") {
       const name = currentDistributor?.name || distDash?.name || "Distributor workspace";
@@ -2271,105 +2247,7 @@ export default function Home() {
             </>
           )}
 
-          {role === "Merchant" && screen === "Restock insights" && (
-            <>
-              {insightLoading && !insight ? (
-                <BlockSkeleton rows={5} />
-              ) : insight ? (
-                <>
-                  <section className="card">
-                    <div className="sectionhead">
-                      <div>
-                        <h2>Demand outlook for {merchant?.name || "your store"}</h2>
-                        <p className="small muted">Synthetic sales pattern · seed 42 + merchant ID</p>
-                      </div>
-                      <span className="tag gray">
-                        {insight.ai_available ? "AI-assisted wording" : "Offline template"}
-                      </span>
-                    </div>
-                    <p>{insight.narrative}</p>
-                  </section>
-                  <div className="grid4 space">
-                    <Stat
-                      label="Recent demand"
-                      value={`${insight.average_7_days} units/day`}
-                      note={`28-day average ${insight.average_28_days}/day`}
-                      icon={<TrendingUp />}
-                    />
-                    <Stat
-                      label="Days to stockout"
-                      value={String(insight.days_to_stockout)}
-                      note={`Current stock ${insight.stock_units} units`}
-                      icon={<Clock />}
-                    />
-                    <Stat
-                      label="Suggested reorder"
-                      value={`${insight.reorder_quantity} units`}
-                      note="To cover 14 days at recent demand"
-                      icon={<Package />}
-                    />
-                    <Stat
-                      label="Recommended financing"
-                      value={money(insight.recommended_financing_paise)}
-                      note="Illustrative, based on reorder quantity"
-                      icon={<Wallet />}
-                    />
-                  </div>
-                  <div className="grid2 space">
-                    <section className="card">
-                      <h2>Daily sales units · last 28 days</h2>
-                      <p className="small muted" style={{ marginBottom: 8 }}>Synthetic unit sales</p>
-                      <Chart
-                        height={220}
-                        tooltipMoney={false}
-                        data={(insight.sales_units || []).map((v: number, n: number) => ({
-                          date: `Day ${n + 1}`,
-                          units: v,
-                        }))}
-                        keyName="units"
-                      />
-                    </section>
-                    <section className="card">
-                      <div className="sectionhead">
-                        <h2>Planning assumptions</h2>
-                        <button
-                          className="linkbtn"
-                          onClick={() => fetchInsight(merchantId, true)}
-                          disabled={insightLoading}
-                        >
-                          <RefreshCw size={13} /> Refresh forecast
-                        </button>
-                      </div>
-                      <ul className="stepstack" style={{ paddingLeft: 18, margin: 0, color: "#4d6279", fontSize: 12.5 }}>
-                        {(insight.assumptions || []).map((a: string) => (
-                          <li key={a}>{a}</li>
-                        ))}
-                      </ul>
-                      <div className="notice space" style={{ marginBottom: 0 }}>
-                        <span>
-                          Revenue at risk: {money(insight.revenue_at_risk_paise)}. Demand range: {insight.uncertainty_range?.join("–")} units/day. Use this as a planning prompt, not a guarantee.
-                        </span>
-                      </div>
-                    </section>
-                  </div>
-                </>
-              ) : (
-                <div className="card">
-                  <EmptyState
-                    title="Could not load the restock insight"
-                    icon={<BarChart3 size={22} />}
-                    action={
-                      <button className="button" onClick={() => fetchInsight(merchantId, true)}>
-                        Try again
-                      </button>
-                    }
-                  >
-                    The forecast uses synthetic demand data for this merchant.
-                  </EmptyState>
-                </div>
-              )}
-            </>
-          )}
+          {role === "Merchant" && screen === "Restock insights" && <InventoryPlanner />}
 
           {role === "Distributor" && (
             <>
