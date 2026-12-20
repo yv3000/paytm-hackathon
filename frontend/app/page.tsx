@@ -1142,7 +1142,7 @@ export default function Home() {
             </div>
           )}
 
-          {((role === "Merchant" && ["Business services","Peer lending"].includes(screen)) || (role === "Lending partner" && screen === "Peer lending")) && <MerchantGrowth screen={screen} />}
+          {((role === "Merchant" && ["Business services","Peer lending"].includes(screen)) || (role === "Lending partner" && screen === "Peer lending")) && <MerchantGrowth key={account.id + ":" + screen} screen={screen} />}
           {role === "Merchant" && screen === "Overview" && (
             <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }}>
               {merchantLoading && !merchant ? (
