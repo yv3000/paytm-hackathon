@@ -4,6 +4,8 @@ from app.services.audit import append
 from app.config import now
 
 SERVICES = {
+    'gold': ('Explore gold', 'Save an interest in learning about gold before choosing a provider.'),
+    'sip': ('Explore mutual fund SIPs', 'Explore regular contributions and choose an amount after reviewing your business cash needs.'),
     'qr': ('Paytm QR', 'Accept in-store digital payments.'),
     'soundbox': ('Paytm Soundbox', 'Hear payment confirmations at the counter.'),
     'links': ('Payment Links', 'Collect remote payments through a shared link.'),
@@ -29,7 +31,9 @@ def recommendations(db,mid):
       ('qr','Daily settlements are present.' if avg else 'Start accepting digital payments.',True),
       ('soundbox','Higher daily settlement volume may benefit from audio confirmation.',avg>=10000),
       ('links','Useful for remote orders as sales grow.',avg>=20000),
-      ('insights','Use settlement trends to plan restocking.',avg>0)]
+      ('insights','Use settlement trends to plan restocking.',avg>0),
+      ('gold','Educational option. Settlement history alone cannot establish investable cash or suitability.',False),
+      ('sip','Educational option. Review recurring expenses and available cash before considering a recurring contribution.',False)]
     interests={x.service for x in db.query(ServiceInterest).filter_by(merchant_id=mid).all()}
     return {'metrics':c,'services':[{'id':k,'name':SERVICES[k][0],'description':SERVICES[k][1],'reason':reason,'recommended':recommended,'interested':k in interests} for k,reason,recommended in rules]}
 

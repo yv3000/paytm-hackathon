@@ -29,11 +29,12 @@ export default function MerchantGrowth({screen}:{screen:string}) {
     <div className="notice">Simulation only · No real payments, service activation or investment takes place.</div>
     {error && <div className="notice error" role="alert">{error}</div>}
     {notice && <div className="notice" role="status">{notice}</div>}
-    {!data && <p>Loading…</p>}
+    <button className="button secondary" disabled={busy} onClick={()=>load().catch(e=>setError(e.message))}>Refresh activity</button>
+    {!data && !error && <p>Loading…</p>}
     {data && services && <>
       <div className="card"><h3>Settlement-based recommendations</h3>
         <p>Average daily settlements · {money(data.metrics.average_daily_paise)}</p>
-        <p>Suggestions use illustrative rules and synthetic transaction history.</p></div>
+        <p>Suggestions use illustrative rules and synthetic transaction history. Gold and SIP cards let you record interest for further exploration.</p></div>
       <div className="grid3">{data.services.map((s:Data)=><div className="card" key={s.id}>
         <span className="badge">{s.recommended?"Recommended":"Explore"}</span>
         <h3>{s.name}</h3><p>{s.description}</p><p>{s.reason}</p>
@@ -66,7 +67,7 @@ export default function MerchantGrowth({screen}:{screen:string}) {
             <strong>#{l.id} · {l.source_name} → {l.borrower_name}</strong>
             <p>{money(l.principal_paise)} · {(l.annual_rate_bps/100).toFixed(2)}% annual · {l.days} days</p>
             <p>Interest {money(l.interest_paise)} · Total {money(l.principal_paise+l.interest_paise)}</p>
-            <p>Status · {l.status.replaceAll("_"," ")}</p>
+            <p>Status · {l.status.replaceAll("_"," ")}</p><p>Offer → Borrower accepts terms → Lending partner reviews → Simulated funding → Repayment</p>
             {actions.map(a=><button key={a} className="button secondary" disabled={busy} onClick={()=>act(`/peer/${l.id}/decision`,{action:a})}>{a==="repay"?"Simulate repayment":a==="accept"?"Accept terms":a==="approve"?"Approve simulation":a[0].toUpperCase()+a.slice(1)}</button>)}
           </div>;
         })}
